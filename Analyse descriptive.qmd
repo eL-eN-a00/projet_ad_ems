@@ -548,7 +548,7 @@ str(Data_quali)
 
 
 # ACM avec Heart_Disease_Risk comme variable supplémentaire
-resMCA <- MCA(Data_quali, quali.sup = 6, graph = FALSE)
+resMCA <- MCA(Data_quali, graph = FALSE)
 
 # Tableau des valeurs propres
 resMCA$eig
@@ -601,34 +601,33 @@ g5 = fviz_mca_var(
 )
 g5
 
-#  Contributions des modalités aux axes
-
-#Contributions à l’axe 1 : L’axe 1 est principalement structuré par les modalités situées sur ses extrémités, notamment Yes (~30 %) et Smoking_Status_1 (~21 %), suivies de Smoking_Status_0 (~13 %) et Physical_Activity_Level_3 (~10 %), qui dépassent le seuil moyen de contribution.   
-#Contributions à l’axe 2 : L’axe 2 est surtout porté par Heavy (~28 %), Physical_Activity_Level_2 (~18 %), Physical_Activity_Level_3 (~17 %) et Moderate (~12 %), avec des contributions plus modestes mais non négligeables de M et F (~9 % chacun).  
-
-#contribution à l'axe 2 
-#Contributions à l’axe 2 : L’axe 2 est surtout porté par Heavy (~28 %), Physical_Activity_Level_2 (~18 %), Physical_Activity_Level_3 (~17 %) et Moderate (~12 %), avec des contributions plus modestes mais non négligeables de M et F (~9 % chacun).
-
-# Interpreation du graphe cos2
-#Qualité de représentation sur le plan (1, 2) (cos2) : Les modalités les mieux représentées sur ces deux premiers axes sont Smoking_Status_1, Smoking_Status_0, Heavy, Yes et No (avec un cos2 autour de 0,42–0,43), suivies de Physical_Activity_Level_3 (approx 0,32) et Physical_Activity_Level_2 (approx 0,28). À l’inverse, Physical_Activity_Level_0 a un cos2 quasi nul et Physical_Activity_Level_1 est sous 0,10 : leur projection dans le plan (1, 2) est donc peu fiable et ne doit pas être surinterprétée.
-
-
-#Interpretation graphes de modalités
-
-#Une Analyse des Correspondances Multiples (ACM) a été réalisée sur les six variables qualitatives du jeu de données. La variable `Heart_Disease_Risk` a été introduite comme variable supplémentaire afin d'étudier sa relation avec les profils identifiés sans intervenir dans la construction des axes factoriels.
-
-#Les deux premières dimensions expliquent respectivement 14,10 % et 13,47 % de l'inertie totale, soit 27,56 % de l'inertie cumulée. La représentation sur ce plan factoriel ne restitue donc qu'une partie de l'information contenue dans les données.
-
-#La première dimension oppose principalement les modalités `Smoking_Status_1`, `Physical_Activity_Level_2` et `Physical_Activity_Level_3`, situées du côté négatif, aux modalités `Smoking_Status_0`, `Family_History_Yes` et aux différentes modalités de consommation d'alcool situées du côté positif.
-
-#La deuxième dimension distingue notamment la modalité `Alcohol_Consumption_Heavy`, fortement positionnée dans la partie supérieure du graphique, des modalités `Alcohol_Consumption_Moderate` et `Physical_Activity_Level_3`, situées dans la partie inférieure.
-
-#La proximité entre certaines modalités suggère des associations entre les caractéristiques des individus. Par exemple, les modalités `Gender_M` et `Smoking_Status_1` présentent une certaine proximité, de même que `Gender_F` et `Alcohol_Consumption_Moderate`. À l'inverse, les modalités éloignées de l'origine, comme `Alcohol_Consumption_Heavy` et `Physical_Activity_Level_3`, contribuent davantage à différencier les profils représentés sur ce plan.
-
-#Enfin, la projection de la variable supplémentaire `Heart_Disease_Risk` montre que les modalités `High Risk` et `Low Risk` sont très proches de l'origine et l'une de l'autre. Les deux premières dimensions ne permettent donc pas de mettre en évidence une séparation nette des individus selon leur niveau de risque cardiovasculaire.
-
-#En conclusion, l'ACM met en évidence certaines associations entre les caractéristiques qualitatives des patients, mais la faible proportion d'inertie expliquée par les deux premiers axes invite à interpréter ces résultats avec prudence.
 
 ```
 
->>>>>>> 038ecc7 (ajout de l'ACM)
+L'analyse des correspondances multiples (ACM) appliquée aux variables qualitatives met en évidence un premier plan factoriel (Dimensions 1 et 2) qui résume 26,7 % de l'inertie totale (14,2 % pour la première dimension et 12,5 % pour la seconde). Bien que ce pourcentage reste modéré, il est cohérent avec la structure d'une ACM portant sur plusieurs variables qualitatives et permet déjà de dégager des oppositions structurantes entre les profils des individus.
+
+Dimension 1 (14,2 % d'inertie) — Opposition entre profil à risque élevé et profil à moindre risque :
+
+Du côté positif (Dim1 > 0), se positionnent notamment les modalités High Risk et Physical_Activity_Level_0 (activité physique très faible ou nulle), ainsi que Smoking_Status_1 et Yes (plus haut sur la deuxième dimension). Ce pôle associe un niveau de risque cardiovasculaire élevé à des facteurs moins favorables (faible activité physique, tabagisme ou antécédents).
+
+Du côté négatif (Dim1 < 0), se détache Low Risk, orienté vers des niveaux d'activité physique plus soutenus (Physical_Activity_Level_2 et Physical_Activity_Level_3) ainsi que Smoking_Status_0.
+
+Dimension 2 (12,5 % d'inertie) — Différenciation des profils plus excentrés :
+
+Elle oppose principalement les modalités situées dans la partie supérieure (Yes, Heavy pour la consommation d'alcool, et Smoking_Status_0 en haut à gauche) à celles situées dans la partie inférieure (Physical_Activity_Level_3 en bas à gauche et Smoking_Status_1 en bas à droite).
+
+
+Interprétation des contributions et de la qualité de représentation cos2 
+
+Contributions à la Dimension 1 : 
+
+Les modalités qui contribuent le plus à la construction du premier axe (au-dessus du seuil moyen de référence) sont Low Risk (environ 32–33 %) et High Risk (environ 24 %), suivies de Yes (environ 13 %), Smoking_Status_1 (environ 9 %) et Physical_Activity_Level_0 (environ 7 %). 
+La Dimension 1 est donc avant tout structurée par le niveau de risque cardiaque, les antécédents/statut tabagique et l'absence d'activité physique.  
+
+Contributions à la Dimension 2 : 
+
+Le deuxième axe est largement porté par le statut tabagique (Smoking_Status_1 et Smoking_Status_0, respectivement autour de 26 % et 17 %) et par la modalité Yes (environ 25 %), avec une contribution plus modeste de Physical_Activity_Level_3 (juste au-dessus du seuil moyen).   
+
+Qualité de représentation (cos2 sur Dim 1–2) : Les modalités les mieux représentées sur le premier plan factoriel sont Low Risk et High Risk (cos2 autour de 0,70), suivies de Smoking_Status_0 et Smoking_Status_1 (cos2 proche de 0,68), puis de No et Yes (cos2 autour de 0,55). À l'inverse, les niveaux d'activité physique (Physical_Activity_Level_0 à 3), les modalités de consommation d'alcool et surtout le genre (M et F, cos2 quasi nul) ont une qualité de représentation faible sur ce plan et s'expriment davantage sur d'autres dimensions ou de manière plus diffuse.   
+
+
