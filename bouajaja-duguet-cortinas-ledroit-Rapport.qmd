@@ -387,6 +387,8 @@ Afin de visualiser les individus (patients) dans un de faible dimensions à part
 
 Expliquer pourquoi ACP 
 
+L'ACP est adaptée ici car les 9 variables actives sont quantitatives et, pour plusieurs d'entre elles, fortement corrélées (cholestérol total et LDL, pressions systolique et diastolique, poids et IMC). Elle résume cette redondance en quelques axes non corrélés, ordonnés par inertie décroissante, et permet de représenter les 2099 patients dans un plan. Les variables étant exprimées dans des unités différentes (années, cm, kg, mmHg, mg/dL), on les centre et on les réduit : l'ACP porte alors sur la matrice de corrélation $R$ et l'inertie totale vaut $I_{tot} = \sum_{k=1}^{9}\lambda_k = 9$. Les 6 variables qualitatives sont introduites comme variables supplémentaires : elles ne participent pas à la construction des axes mais servent à interpréter les nuages.
+
 Dans cette section, on va effectuer une analyse des composantes principales sur les variables quantitatives du jeu de données. On commence par centrer les variables. Comme elles ne sont pas homogènes, on décide aussi de les réduire.
 
 ```{r, echo=FALSE}
@@ -434,6 +436,12 @@ grid.arrange(g1,g2,g3,ncol=3)
 ```
 A developper
 
+L'axe 1 (32,7 %) est un axe « cardiovasculaire et âge » : le cholestérol total, la pression systolique, le LDL, la pression diastolique, l'âge et l'IMC contribuent tous au-dessus du seuil moyen de 100/9 ≈ 11,1 % (contributions de 12,5 % à 16 %). Ces variables sont toutes corrélées positivement à l'axe, et les flèches du cholestérol d'une part, des pressions d'autre part, sont presque superposées, ce qui reflète leur corrélation de 0,89. L'âge va dans le même sens (corrélation de 0,43 à 0,48 avec les pressions et le cholestérol). Un patient situé à droite de l'axe 1 est donc plutôt âgé, avec une tension et un cholestérol élevés.
+
+L'axe 2 (25,2 %) est un axe de « gabarit » : il est construit surtout par le poids (27 %), la taille (19 %), le HDL (17 %) et l'IMC (12 %). Le poids, la taille et l'IMC s'opposent au HDL : les patients en bas du plan sont grands et lourds avec un HDL faible, ceux du haut sont plus petits et plus légers avec un HDL plus élevé, ce qui rejoint la corrélation de −0,50 entre HDL et poids. L'IMC étant une fonction du poids et de la taille ($\mathrm{IMC} = \text{poids}/\text{taille}^2$), il renforce ce groupe de variables.
+
+Sur le plan 1-2, le poids est très bien représenté (cos² = 0,93), mais les autres variables ne le sont que moyennement (cos² compris entre 0,46 et 0,64).
+
 Sur @fig-acp-cercle, on voit que les variables qui caractérisent l'axe 1 sont le cholestérol et la pression artérielle. Pour l'axe 2, @fig-acp-cercle montre que c'est le poids et la taille qui le caractérisent le plus. Avec @fig-acp-cercle, on représente la qualité de représentation (cos2) de chaque variable sur chaque axe.
 
 On peut ensuite visualiser le nuage de points pour visualiser chaque individu @fig-acp-ind:
@@ -465,6 +473,7 @@ grid.arrange(g3,g4,g5,g6,ncol=4)
 ```
 
 A commenter +++
+Sur @fig-acp-ind (gauche), les femmes se situent plutôt dans la partie haute du plan et les hommes dans la partie basse : l'axe 2 sépare nettement les genres (le genre explique 28 % de la variance de la coordonnée sur l'axe 2, $\eta^2 = 0{,}28$), ce qui est cohérent avec la taille et le poids plus élevés et le HDL plus faible des hommes observés précédemment. Les deux nuages se chevauchent toutefois autour de l'origine. Sur @fig-acp-ind (droite), les patients à haut risque sont décalés vers les valeurs fortes de l'axe 1, mais le recouvrement reste important : l'axe 1 n'explique que 8 % de la variance du risque ($\eta^2 = 0{,}08$) et le risque n'est pas lié à l'axe 2. L'âge, la pression et le cholestérol sont donc associés au risque, mais ne le déterminent pas à eux seuls. Enfin, le tabac, la consommation d'alcool, l'activité physique et les antécédents familiaux ne sont liés à aucun des trois premiers axes ($\eta^2 < 0{,}5\,\%$) : ils n'expliquent pas la structure des variables quantitatives, et nous ne les représentons pas.
 
 On peut également choisir de garder seulement les dimensions 1 et 3. Les composantes principales sont alors différentes :
 ```{r,echo=FALSE}
@@ -476,15 +485,13 @@ fviz_pca_var(respca, axes = c(1, 3), repel = TRUE,
   labs(title = "Cercle des corrélations, coloré selon la qualité de représentation (cos2) sur le plan 1-3", color = "cos2")
 ```
 Sur @fig-acp-cercle2, on voit que ces deux axes mettent beaucoup plus en avant les variables de poids et taille sur l'axe 1. En revanche on perd en qualité de représentation sur les variables de l'axe 3.
+
 A commenter +++ et completer 
-## Analyse des composantes multiples (ACM)
+L'axe 3 (17,6 %) oppose les pressions artérielles (systolique et diastolique) au cholestérol (total et LDL), qui sont bien représentés sur ce plan (cos² compris entre 0,80 et 0,84). Ces deux groupes de variables étaient confondus sur le plan 1-2 ; le plan 1-3 les distingue : à niveau égal sur l'axe 1, un patient peut avoir une tension élevée avec un cholestérol modéré, ou l'inverse. En revanche, l'âge, le poids, l'IMC, la taille et le HDL sont proches de l'axe 1 et peu liés à l'axe 3 (cos² de 0,03 à 0,39 sur ce plan). L'axe 3 est retenu par le critère de Kaiser et apporte donc une information propre.
+ ACM : visualisation des individus à partir des variables qualitatives
 
-Afin de visualiser les individus (patients) dans un de faible dimensions à partir des variables qualitatives, nous allons réaliser une analyse des composantes multiples (ACM) 
-
-```{r, echo = FALSE}
-# --- ACM : Analyse des Correspondances Multiples ---
-
-# 1. Sélection des variables qualitatives
+```{r}
+#| label: acm-calcul
 
 Data_quali <- Data[, c(
   "Gender",
@@ -495,89 +502,125 @@ Data_quali <- Data[, c(
   "Heart_Disease_Risk"
 )]
 
-
-# ACM avec Heart_Disease_Risk comme variable supplémentaire
+# ACM avec toutes les variables qualitatives actives (Heart_Disease_Risk comprise)
 resMCA <- MCA(Data_quali, graph = FALSE)
-
-# Tableau des valeurs propres
-resMCA$eig
-
-# Graphique des valeurs propres
-g1 = fviz_screeplot(resMCA, addlabels = TRUE)
-g1
-#Visualisation des modalités
-g2 = fviz_mca(
-  resMCA,
-  invisible = "ind",
-  repel = TRUE,
-  ggtheme = theme_minimal()
-)
-g2
-#4. Visualisation des individus
-g3 = fviz_mca_ind(
-  resMCA,
-  label = "none",
-  habillage = Data_quali$Heart_Disease_Risk,
-  addEllipses = TRUE,
-  ellipse.type = "confidence",
-  alpha.ind = 0.4,
-  pointsize = 1.2,
-  ggtheme = theme_minimal()
-)
-g3
-
-# 5. Contributions des modalités aux axes
-p1 <- fviz_contrib(resMCA, choice = "var", axes = 1, top = 10, title = "Contributions - Axe 1")
-p2 <- fviz_contrib(resMCA, choice = "var", axes = 2, top = 10, title = "Contributions - Axe 2")
-grid.arrange(p1, p2, ncol = 2)
-
-
-
-#etude de la qualité de representation des données
-g4 = fviz_cos2(
-  resMCA,
-  choice = "var",
-  axes = 1:2,
-  top = 15
-)
-g4
-# Liaison des variables qualitatives aux axes (eta2)
-g5 = fviz_mca_var(
-  resMCA,
-  choice = "mca.cor",
-  repel = TRUE,
-  ggtheme = theme_minimal()
-)
-g5
-
-#  Contributions des modalités aux axes
-
-#Contributions à l’axe 1 : L’axe 1 est principalement structuré par les modalités situées sur ses extrémités, notamment Yes (~30 %) et Smoking_Status_1 (~21 %), suivies de Smoking_Status_0 (~13 %) et Physical_Activity_Level_3 (~10 %), qui dépassent le seuil moyen de contribution.   
-#Contributions à l’axe 2 : L’axe 2 est surtout porté par Heavy (~28 %), Physical_Activity_Level_2 (~18 %), Physical_Activity_Level_3 (~17 %) et Moderate (~12 %), avec des contributions plus modestes mais non négligeables de M et F (~9 % chacun).  
-
-#contribution à l'axe 2 
-#Contributions à l’axe 2 : L’axe 2 est surtout porté par Heavy (~28 %), Physical_Activity_Level_2 (~18 %), Physical_Activity_Level_3 (~17 %) et Moderate (~12 %), avec des contributions plus modestes mais non négligeables de M et F (~9 % chacun).
-
-# Interpreation du graphe cos2
-#Qualité de représentation sur le plan (1, 2) (cos2) : Les modalités les mieux représentées sur ces deux premiers axes sont Smoking_Status_1, Smoking_Status_0, Heavy, Yes et No (avec un cos2 autour de 0,42–0,43), suivies de Physical_Activity_Level_3 (approx 0,32) et Physical_Activity_Level_2 (approx 0,28). À l’inverse, Physical_Activity_Level_0 a un cos2 quasi nul et Physical_Activity_Level_1 est sous 0,10 : leur projection dans le plan (1, 2) est donc peu fiable et ne doit pas être surinterprétée.
-
-
-#Interpretation graphes de modalités
-
-#Une Analyse des Correspondances Multiples (ACM) a été réalisée sur les six variables qualitatives du jeu de données. La variable `Heart_Disease_Risk` a été introduite comme variable supplémentaire afin d'étudier sa relation avec les profils identifiés sans intervenir dans la construction des axes factoriels.
-
-#Les deux premières dimensions expliquent respectivement 14,10 % et 13,47 % de l'inertie totale, soit 27,56 % de l'inertie cumulée. La représentation sur ce plan factoriel ne restitue donc qu'une partie de l'information contenue dans les données.
-
-#La première dimension oppose principalement les modalités `Smoking_Status_1`, `Physical_Activity_Level_2` et `Physical_Activity_Level_3`, situées du côté négatif, aux modalités `Smoking_Status_0`, `Family_History_Yes` et aux différentes modalités de consommation d'alcool situées du côté positif.
-
-#La deuxième dimension distingue notamment la modalité `Alcohol_Consumption_Heavy`, fortement positionnée dans la partie supérieure du graphique, des modalités `Alcohol_Consumption_Moderate` et `Physical_Activity_Level_3`, situées dans la partie inférieure.
-
-#La proximité entre certaines modalités suggère des associations entre les caractéristiques des individus. Par exemple, les modalités `Gender_M` et `Smoking_Status_1` présentent une certaine proximité, de même que `Gender_F` et `Alcohol_Consumption_Moderate`. À l'inverse, les modalités éloignées de l'origine, comme `Alcohol_Consumption_Heavy` et `Physical_Activity_Level_3`, contribuent davantage à différencier les profils représentés sur ce plan.
-
-#Enfin, la projection de la variable supplémentaire `Heart_Disease_Risk` montre que les modalités `High Risk` et `Low Risk` sont très proches de l'origine et l'une de l'autre. Les deux premières dimensions ne permettent donc pas de mettre en évidence une séparation nette des individus selon leur niveau de risque cardiovasculaire.
-
-#En conclusion, l'ACM met en évidence certaines associations entre les caractéristiques qualitatives des patients, mais la faible proportion d'inertie expliquée par les deux premiers axes invite à interpréter ces résultats avec prudence.
-
 ```
+
+```{r}
+#| label: fig-acm-eig
+#| fig-cap: "Pourcentage d'inertie expliquée par chaque dimension de l'ACM"
+#| fig-width: 8
+#| fig-height: 4
+#| out-width: "50%"
+#| fig-align: "center"
+#| fig-pos: "H"
+
+fviz_screeplot(resMCA, addlabels = TRUE) +
+  labs(title = "", x = "Dimensions", y = "% d'inertie expliquée")
+```
+
+```{r}
+#| label: fig-acm-mod
+#| fig-cap: "Représentation des modalités sur le premier plan factoriel de l'ACM"
+#| fig-width: 7
+#| fig-height: 6
+#| out-width: "60%"
+#| fig-align: "center"
+#| fig-pos: "H"
+
+fviz_mca(resMCA, invisible = "ind", repel = TRUE, ggtheme = theme_minimal()) +
+  labs(title = "")
+```
+
+```{r}
+#| label: fig-acm-ind
+#| fig-cap: "Projection des individus sur le premier plan factoriel de l'ACM, colorés selon le risque cardiaque (ellipses de confiance autour des barycentres)"
+#| fig-width: 7
+#| fig-height: 6
+#| out-width: "60%"
+#| fig-align: "center"
+#| fig-pos: "H"
+
+fviz_mca_ind(resMCA,
+             label = "none",
+             habillage = Data_quali$Heart_Disease_Risk,
+             addEllipses = TRUE,
+             ellipse.type = "confidence",
+             alpha.ind = 0.4,
+             pointsize = 1.2,
+             ggtheme = theme_minimal()) +
+  labs(title = "", color = "Risque", fill = "Risque", shape = "Risque")
+```
+
+```{r}
+#| label: fig-acm-contrib
+#| fig-cap: "Contributions des modalités aux axes de l'ACM"
+#| fig-subcap:
+#|   - "Axe 1"
+#|   - "Axe 2"
+#| layout-ncol: 2
+#| fig-width: 6
+#| fig-height: 4
+#| fig-pos: "H"
+
+fviz_contrib(resMCA, choice = "var", axes = 1, top = 10) +
+  labs(title = "") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+fviz_contrib(resMCA, choice = "var", axes = 2, top = 10) +
+  labs(title = "") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+#| label: fig-acm-cos2
+#| fig-cap: "Qualité de représentation (cos2) des modalités sur le plan 1-2 de l'ACM"
+#| fig-width: 8
+#| fig-height: 4
+#| out-width: "60%"
+#| fig-align: "center"
+#| fig-pos: "H"
+
+fviz_cos2(resMCA, choice = "var", axes = 1:2, top = 15) +
+  labs(title = "") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+#| label: fig-acm-eta2
+#| fig-cap: "Liaison des variables qualitatives avec les deux premiers axes de l'ACM (rapports de corrélation)"
+#| fig-width: 7
+#| fig-height: 5
+#| out-width: "50%"
+#| fig-align: "center"
+#| fig-pos: "H"
+
+fviz_mca_var(resMCA, choice = "mca.cor", repel = TRUE, ggtheme = theme_minimal()) +
+  labs(title = "")
+```
+
+L'analyse des correspondances multiples (ACM) appliquée aux variables qualitatives met en évidence un premier plan factoriel (Dimensions 1 et 2) qui résume 26,7 % de l'inertie totale (14,2 % pour la première dimension et 12,5 % pour la seconde ; @fig-acm-eig). Bien que ce pourcentage reste modéré, il est cohérent avec la structure d'une ACM portant sur plusieurs variables qualitatives et permet déjà de dégager des oppositions structurantes entre les profils des individus.
+
+Dimension 1 (14,2 % d'inertie) — Opposition entre profil à risque élevé et profil à moindre risque :
+
+Du côté positif (Dim1 > 0, @fig-acm-mod), se positionnent notamment les modalités High Risk et Physical_Activity_Level_0 (activité physique très faible ou nulle), ainsi que Smoking_Status_1 et Yes (plus haut sur la deuxième dimension). Ce pôle associe un niveau de risque cardiovasculaire élevé à des facteurs moins favorables (faible activité physique, tabagisme ou antécédents).
+
+Du côté négatif (Dim1 < 0), se détache Low Risk, orienté vers des niveaux d'activité physique plus soutenus (Physical_Activity_Level_2 et Physical_Activity_Level_3) ainsi que Smoking_Status_0.
+
+Dimension 2 (12,5 % d'inertie) — Différenciation des profils plus excentrés :
+
+Elle oppose principalement les modalités situées dans la partie supérieure (Yes, Heavy pour la consommation d'alcool, et Smoking_Status_0 en haut à gauche) à celles situées dans la partie inférieure (Physical_Activity_Level_3 en bas à gauche et Smoking_Status_1 en bas à droite).
+
+
+Interprétation des contributions et de la qualité de représentation cos2 
+
+Contributions à la Dimension 1 (@fig-acm-contrib) : 
+
+Les modalités qui contribuent le plus à la construction du premier axe (au-dessus du seuil moyen de référence) sont Low Risk (environ 32–33 %) et High Risk (environ 24 %), suivies de Yes (environ 13 %), Smoking_Status_1 (environ 9 %) et Physical_Activity_Level_0 (environ 7 %). 
+La Dimension 1 est donc avant tout structurée par le niveau de risque cardiaque, les antécédents/statut tabagique et l'absence d'activité physique.  
+
+Contributions à la Dimension 2 : 
+
+Le deuxième axe est largement porté par le statut tabagique (Smoking_Status_1 et Smoking_Status_0, respectivement autour de 26 % et 17 %) et par la modalité Yes (environ 25 %), avec une contribution plus modeste de Physical_Activity_Level_3 (juste au-dessus du seuil moyen).   
+
+Qualité de représentation (cos2 sur Dim 1–2, @fig-acm-cos2) : Les modalités les mieux représentées sur le premier plan factoriel sont Low Risk et High Risk (cos2 autour de 0,70), suivies de Smoking_Status_0 et Smoking_Status_1 (cos2 proche de 0,68), puis de No et Yes (cos2 autour de 0,55). À l'inverse, les niveaux d'activité physique (Physical_Activity_Level_0 à 3), les modalités de consommation d'alcool et surtout le genre (M et F, cos2 quasi nul) ont une qualité de représentation faible sur ce plan et s'expriment davantage sur d'autres dimensions ou de manière plus diffuse.   
+
 ```
 
