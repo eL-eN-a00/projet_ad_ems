@@ -48,6 +48,41 @@ library(stringr)
 
 \vspace{1cm}
 
-# Tests d'hyposthèses
+# Tests pour la variable Heart_Disease_Risk
 
-dffgghhh
+Dans cette section, on va étudier la dépendance entre la variable Heart_Disease_Risk et les variables qualitatives du jeu de données, en effectuant des tests.
+
+```{r}
+Data = read.table("Data_Projet_4modIA_2627.txt")
+Data$Gender = as.factor(Data$Gender)
+Data$Smoking_Status = as.factor(Data$Smoking_Status)
+Data$Alcohol_Consumption = as.factor(Data$Alcohol_Consumption)
+Data$Physical_Activity_Level = as.factor(Data$Physical_Activity_Level)
+Data$Family_History = as.factor(Data$Family_History)
+Data$Heart_Disease_Risk = as.factor(Data$Heart_Disease_Risk)
+str(Data)
+summary(Data)
+```
+
+On commence par écrire le modèle de régression logistique avec les variables qualitatives. Puis on effectue un test de nullité pour chaque variable.
+
+```{r}
+
+model_variables_quali=glm(data=Data,formula = Heart_Disease_Risk~ Gender + Smoking_Status + Alcohol_Consumption + Physical_Activity_Level + Family_History, family = binomial)
+
+summary(model_variables_quali)
+
+```
+
+En regardant les p valeurs des tests, on ne rejette pas la nullité des variables Gender et Alcohol_consumption. On pourrait également ne pas rejeter la nullité de l'intercept, vu que sa p-valeur est proche de 5%. Pour confirmer ces résultats, on peut effectuer un test de sous-modèle avec les variables retenues.
+
+```{r}
+model_quali_reduit=glm(data=Data,formula = Heart_Disease_Risk~ Smoking_Status + Physical_Activity_Level + Family_History-1, family = binomial)
+summary(model_quali_reduit)
+
+
+anova(model_quali_reduit, model_variables_quali)
+
+```
+
+Le test de sous modèle donne une p valeur de 0.9318. En conclusion, on ne rejette pas $H_0$, et la variable Heart_Disease_Risk obéit au modele_quali_reduit.

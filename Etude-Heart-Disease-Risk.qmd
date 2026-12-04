@@ -44,8 +44,106 @@ library(seriation)
 library(grid)
 library(knitr)
 library(stringr)
+library(leaps)   # regsubsets
+
 ```
 
 \vspace{1cm}
 
-# Etude de la variable Heart_Disease_Risk
+```{r}
+Data = read.table("Data_Projet_4modIA_2627.txt")
+Data$Gender = as.factor(Data$Gender)
+Data$Smoking_Status = as.factor(Data$Smoking_Status)
+Data$Alcohol_Consumption = as.factor(Data$Alcohol_Consumption)
+Data$Physical_Activity_Level = as.factor(Data$Physical_Activity_Level)
+Data$Family_History = as.factor(Data$Family_History)
+Data$Heart_Disease_Risk = as.factor(Data$Heart_Disease_Risk)
+str(Data)
+summary(Data)
+```
+
+# Etude de la variable heart_disease_risk
+
+Dans cette partie on va étudier la variable heart_disease_risk, qui est une variable qualitative à 2 modalités. A individu fixé, on suppose alors que la variable suit une loi de Bernouilli de paramètre $\pi_i$. Dans un premier temps, on va utiliser un modèle de régression logistique additif pour prédire la valeur de heart_disease_risk. Dans un second temps, on considérera les interactions entre les variables. Ensuite on utilisera des algorithmes de sélection de variables afin de simplifier au mieux ces modèles.
+
+Dans la partie sur le test d'hypothèses, on avait testé la nullité des paramètres associés aux variables qualitatives, et on en avait conclu que les variables Gender, Alcohol_Consumption et l'Intercept n'étaient pas significatifs. On peut donc considérer le modèle obtenu en retirant ces variables pour le comparer.
+
+```{r}
+model_additif_reduit_quali=glm(data=Data,formula = Heart_Disease_Risk~. -1 -Gender-Alcohol_Consumption ,family = binomial(link="logit"))
+summary(model_additif_reduit_quali)
+
+model_additif_complet=glm(data=Data,formula = Heart_Disease_Risk~.,family = binomial(link="logit"))
+summary(model_additif_complet)
+
+anova(model_additif_reduit_quali, model_additif_complet)
+```
+
+On voit que les résultats sont bien différents de ceux de la partie sur les tests. Par exemple, en considérant les variables quantitatives, la variable Smoking Status devient significative. Ceci est dû au fait qu'il y a des effets d'interaction entre cette variable et les variables quantitatives, que l'on va vérifier dans la suite.
+
+A présent, on peut tester la nullité des paramètres restants dans le modèle complet :
+
+```{r}
+summary(model_additif_complet)
+```
+
+On remarque que des variables qualitatives qui étaient significatives dans le test avec les variables qualitatives seules sont devenues non significatives quand on a ajouté les variables quantitatives. Par exemple la variable Smoking_Status. Les variables indiquées comme non significatives par le test sont Intercept, Gender, Height_cm, Weight_kg, BMI, Diastolic_BP, Cholesterol_HDL et Alcohol_Consumption. On peut donc considérer un modèle additif réduit en enlevant ces variables, et faire un test de sous modèle pour vérifier les résultats.
+
+```{r}
+model_complet_reduit=glm(data=Data,formula = Heart_Disease_Risk~. -1 -Gender-Height_cm-Weight_kg -BMI -Diastolic_BP -Cholesterol_HDL -Alcohol_Consumption ,family = binomial(link="logit"))
+
+anova(model_complet_reduit,model_additif_complet)
+```
+
+Le test de sous modèle nous fait rejeter le modèle réduit en faveur du modèle additif complet.
+
+Afin de trouver un modèle réduit plus facilement, on effectue un algorithme de sélection de variables backward, avec le critère BIC. A chaque étape, l'algorithme calcule le critère pour le sous modèle obtenu en enlevant chaque variable. Le meilleur modèle est celui qui minimise le critère BIC, donc celui qui se trouve tout en haut du graphe.
+
+```{r}
+selection_var_additif=step(model_additif_complet,direction = "backward",trace=0)
+# recherche exhaustive (leaps)
+```
+
+```{r}
+#| label: fig-selection-variable
+#| fig-cap: "Algorithme de sélection de variables avec critère BIC"
+
+p  <- ncol(model.matrix(Heart_Disease_Risk ~ ., Data)) - 1
+rs <- regsubsets(Heart_Disease_Risk ~ . , data = Data,nvmax=p)
+srs <- summary(rs)
+
+summary(rs)
+srs$which
+data.frame(nvar = 1:length(srs$bic), BIC = srs$bic, Cp = srs$cp, R2aj = srs$adjr2)
+plot(rs, scale = "bic")
+coef(rs, which.min(srs$bic))
+
+
+```
+
+L'algorithme de sélection de variables donne un modèle réduit composé de l'Intercept, l'âge, l'IMC, la pression artérielle systolique, le cholestérol LDL, le statut Fumeur, le niveau d'activité et les antécédents familiaux.
+
+Ensuite, on peut effectuer le test de rapport de vraisemblance entre le modèle obtenu et le modèle additif complet, pour s'assurer de la validité de l'algorithme.\
+On teste alors l'hypothèse $H_0$ : la variable réponse obéit au modèle modele_reduit; contre l'hypothèse $H_1$ : la variable réponse obéit au modele_additif_complet.
+
+```{r}
+
+modele_reduit=glm(formula = Heart_Disease_Risk ~ Age + BMI + Systolic_BP + Cholesterol_LDL + Smoking_Status + Physical_Activity_Level + Family_History, 
+    family = binomial(link = "logit"), data = Data)
+
+anova(modele_reduit, model_additif_complet, test = "Chisq")
+
+
+```
+
+On voit que la p-valeur du test est plus grande que 5%, donc on ne rejette pas l'hypothèse $H_0$ . La variable réponse obéit donc au modele_reduit.\
+\
+A présent, on peut regarder le modèle avec les interactions, puis comparer avec les précédents modèles.
+
+```{r}
+model_toutes_interactions=glm(data=Data,formula = Heart_Disease_Risk~.^2,family = binomial(link = "logit"))
+
+summary(model_toutes_interactions)
+
+```
+
+Puis, comme précédemment, on peut utiliser un algorithme de sélection de variables backward afin de réduire le modèle.
