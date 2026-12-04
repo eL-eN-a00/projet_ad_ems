@@ -1,23 +1,26 @@
 ---
 title: "Projet EMS AD"
-format: pdf
-author: "BOUAJAJA Iheb/DUGUET Baptiste/CORTINAS GARCIA Elena/LEDROIT Tessa"
+author: 
+  - name: "BOUAJAJA Iheb"
+  - name: "DUGUET Baptiste"
+  - name: "CORTINAS GARCIA Elena"
+  - name: "LEDROIT Tessa"
 date: "`r Sys.Date()`"
-output:
-  pdf_document:
-    toc: no
-    toc_depth: 2
-    number_section: yes
-  word_document:
-    toc: yes
-    toc_depth: '2'
 institute: INSA Toulouse
-geometry: margin=0.5in
-header-includes:
-- \usepackage{dsfont}
-- \usepackage{color}
-- \newcommand{\1}{\mathds{1}}
-- \usepackage{amsmath, amssymb}
+format: 
+  pdf:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    geometry: margin=0.5in
+    header-includes:
+      - \usepackage{color}
+      - \newcommand{\X}{\mathbf{X}}
+      - \newcommand{\1}{\mathds{1}}
+      - \usepackage{amsmath, amssymb}
+execute: 
+  warning: false
+  message: false    
 ---
 
 ```{r setup,include=FALSE}
@@ -44,6 +47,7 @@ library(grid)
 library(knitr)
 library(stringr)
 library(ggcorrplot)
+library(patchwork)
 ```
 
 \vspace{1cm}
@@ -85,6 +89,8 @@ Nous avons extrait de ce jeu de données un échantillon de 2099 observations de
 on doit pouvoir ajouter la déscription du jeu de données comme dans TP2
 
 ```{r}
+#| echo: false
+
 Data = read.table("Data_Projet_4modIA_2627.txt")
 Data$Gender = as.factor(Data$Gender)
 Data$Smoking_Status = as.factor(Data$Smoking_Status)
@@ -112,53 +118,76 @@ La variable *Family_History* contient $K5=$ `r length(levels(Data$Family_History
 
 La variable *Heart_Disease_Risk* contient $K6=$ `r length(levels(Data$Heart_Disease_Risk))` modalités qui sont `r levels(Data$Heart_Disease_Risk)`.
 
-Les Barplots \ref{fig:Barplots} representent les effectifs de chaque variable qualitative en fonctions de leurs modalités :
+Les Barplots mettre ref representent les effectifs de chaque variable qualitative en fonctions de leurs modalités :
 
-```{r Barplots, echo=FALSE, fig.cap="\\label{fig:Barplots}Barplots des variables qualitative"}
+```{r}
+#| echo: false
+#| label: fig-barplots
+#| fig-cap: "Barplot des variables qualitatives"
+#| fig-width: 14
+#| fig-height: 4
+#| out-width: "100%"
+#| fig-align: "center"
+#| fig-pos: "H"
 
+g1 <- ggplot(Data, aes(x = Gender)) + 
+  geom_bar() +
+  ylab("") + ggtitle("Effectifs")
 
-g1<-ggplot(Data, aes(x=Gender))+ 
-  geom_bar()+
-  ylab("")+ggtitle("Effectifs")
+g2 <- ggplot(Data, aes(x = Smoking_Status)) + 
+  geom_bar() +
+  ylab("") + ggtitle("Effectifs")
 
-g2<-ggplot(Data, aes(x=Smoking_Status))+ 
-  geom_bar()+
-  ylab("")+ggtitle("Effectifs")
+g3 <- ggplot(Data, aes(x = Alcohol_Consumption)) + 
+  geom_bar() +
+  ylab("") + ggtitle("Effectifs")
 
-g3<-ggplot(Data, aes(x=Alcohol_Consumption))+ 
-  geom_bar()+
-  ylab("")+ggtitle("Effectifs")
+g4 <- ggplot(Data, aes(x = Physical_Activity_Level)) + 
+  geom_bar() +
+  ylab("") + ggtitle("Effectifs")
 
-g4<-ggplot(Data, aes(x=Physical_Activity_Level))+ 
-  geom_bar()+
-  ylab("")+ggtitle("Effectifs")
+g5 <- ggplot(Data, aes(x = Family_History)) + 
+  geom_bar() +
+  ylab("") + ggtitle("Effectifs")
 
-g5<-ggplot(Data, aes(x=Family_History))+ 
-  geom_bar()+
-  ylab("")+ggtitle("Effectifs")
-
-g6<-ggplot(Data, aes(x=Heart_Disease_Risk))+ 
-  geom_bar()+
-  ylab("")+ggtitle("Effectifs")
+g6 <- ggplot(Data, aes(x = Heart_Disease_Risk)) + 
+  geom_bar() +
+  ylab("") + ggtitle("Effectifs")
 
 grid.arrange(g1,g2,g3,g4,g5,g6,ncol=6)
 
 ```
 Faire analyse
 
+on voit que les effectifs de la variables Gender sont équilibré même effectif dans les 2 modalités 
+on voit que il y a plus d'individus non fumeur que fumeur
+on voit que il y a peu de consommateurs occationnel d'alcoll et beaucoup d'idividu qui ne consomme pas d'alcool
+on voit que la majorité des individus on une activité physique entre 1 et 2, et que peu d'individus on une activité physique de niveau 3
+on voit que la majorité des individus ne connaissent pas leurs antecedent familiaux
+on voit que il y a plus d'individu avec des heau risque de maladie cardiaque que peu de risque
+
 #### Variables quantitatives
 
 Dans ce jeu de données nous avons 9 variables quantitatives.
 
-Nous avons donc décidé de faire un Violinplot Figure \ref{fig:Violinplots} contenant tous les violinsplots des variables.Ces violinsplots permettent de resumer les variables de manière simple et visuelle, d'identifier les valeurs extremes ,de comprendre la répartition des observations ainsi que de la distribution des variables.
+Nous avons donc décidé de faire un Violinplot Figure contenant tous les violinsplots des variables.Ces violinsplots permettent de resumer les variables de manière simple et visuelle, d'identifier les valeurs extremes ,de comprendre la répartition des observations ainsi que de la distribution des variables.
 
-```{r Violinplots, echo=FALSE, fig.cap="\\label{fig:Violinplots}Violinplots des variables quantitatives"}
+```{r}
+#| echo: false
+#| label: fig-violinplots
+#| fig-cap: "Violinplots des variables quantitatives"
+#| fig-width: 14
+#| fig-height: 4
+#| out-width: "100%"
+#| fig-align: "center"
+#| fig-pos: "H"
+
 # Les boxplots pour toutes les variables quantitatives
 ggplot(melt(Data[, sapply(Data, is.numeric)]),aes(x=variable,y=value))+
   geom_violin(trim = FALSE) 
 
 ```
-Faire analyse
+on peux observer que la distribution des variables est différentes d'une variable à une autre en terme variances moyenne et aussi en terme de distribution forme du violinplot, on en conclu que pour analyser notre jeu de données il faudra centrer et réduire les données.
 
 ### Statistiques descriptives bi-dimentionnelles
 
@@ -166,13 +195,22 @@ Faire analyse
 Heart_
 Nous pouvons prendre comme exemple le lien entre la variable qualitative `Heart_Disease_Risk` et les 5 autres variables qualitatives.
 
-Nous étudions le lien entre ces variables grâce à un Barplot \ref{fig:Barplots 1}
+Nous étudions le lien entre ces variables grâce à un Barplot 
 
 Expliquer choix de la variable `Heart_Disease_Risk` comme variable qualitative de référence
 
-```{r Barplots 1, echo=FALSE, fig.cap="\\label{fig:Barplots 1}Barplots entre la variable Heart_Disease_Risk et les autres variables quantitatives"}
+```{r}
+#| echo: false
+#| label: fig-barplots_bidimentionelle
+#| fig-cap: "Barplots entre la variable Heart_Disease_Risk et les autres variables quantitatives"
+#| fig-width: 14
+#| fig-height: 4
+#| out-width: "100%"
+#| fig-align: "center"
+#| fig-pos: "H"
+
 table_contingence <- table(Data$Smoking_Status, Data$Heart_Disease_Risk)
-print(table_contingence)
+#print(table_contingence)
 
 g0<-ggplot(Data, aes(x=Data$Smoking_Status, fill=Data$Heart_Disease_Risk)) + geom_bar(position = "fill") + labs(
   title = ("Risque cardiaque selon le genre"),
@@ -263,9 +301,17 @@ Les facteurs augmentant le plus la proportion de risque cardiaque élevé dans c
 
 #### 2 variables quantitatives
 
-Pour l'analyse bidimensionnelle quantitative, on choisit d'abord de représenter la matrice de corrélation entre chaque variable quantitative \ref{fig:Matrice de corrélation} :
+Pour l'analyse bidimensionnelle quantitative, on choisit d'abord de représenter la matrice de corrélation entre chaque variable quantitative :
 
-```{r Matrice de corrélation, echo=FALSE, fig.cap="\\label{fig:Matrice de corrélation}Matrice de corrélation"}
+```{r}
+#| echo: false
+#| label: fig-matrice_correlation
+#| fig-cap: "Matrice de corrélation"
+#| fig-width: 14
+#| fig-height: 4
+#| out-width: "100%"
+#| fig-align: "center"
+#| fig-pos: "H"
 corrplot(cor(Data[,sapply(Data, is.numeric)]),method="ellipse")
 ```
 
@@ -275,7 +321,10 @@ corrplot(cor(Data[,sapply(Data, is.numeric)]),method="ellipse")
 
 Faire phrase d'intro, commentaires et choix 
 
-```{r,echo=FALSE,include=FALSE}
+```{r}
+#| echo: false
+#| include: false
+
 
 # variables qualitatives de notre jeu de donnée
 vars_quali <- c("Smoking_Status", "Gender", "Alcohol_Consumption", 
@@ -308,7 +357,15 @@ for(quali in vars_quali) {
 
 ```
 
-```{r Distribution quali quanti genre, echo=FALSE, fig.cap="\\label{fig:Distribution quali quanti genre}"}
+```{r}
+#| echo: false
+#| label: fig-distribution
+#| fig-cap: "Distribution quali quanti genre"
+#| fig-width: 14
+#| fig-height: 4
+#| out-width: "100%"
+#| fig-align: "center"
+#| fig-pos: "H"
 # on veux afficher height_cm selon gender, weight_kg selon gender, cholesterol_HDL selon gender, age selon disease_heart_risk, systolic_BP selon disease_heart_risk, diastolic_BP selon disease_heart_risk, cholesterol_total selon disease_heart_risk, cholesterol_LDL selon disease_heart_risk
 
 g1<-ggplot(Data, aes(x = as.factor(Data$Gender), y = Data$Height_cm, fill = as.factor(Data$Gender))) +
@@ -376,7 +433,15 @@ g8<-ggplot(Data, aes(x = as.factor(Data$Heart_Disease_Risk), y = Data$Cholestero
 grid.arrange(g1,g2,g3,ncol=3)
 
 ```
-```{r Distribution quali quanti risque, echo=FALSE, fig.cap="\\label{fig:Distribution quali quanti g risque}"}
+```{r}
+#| echo: false
+#| label: fig-distribution2
+#| fig-cap: "Distribution quali quanti risque"
+#| fig-width: 14
+#| fig-height: 4
+#| out-width: "100%"
+#| fig-align: "center"
+#| fig-pos: "H"
 grid.arrange(g4,g5,g6,g7,g8,ncol=3,nrow=2)
 ```
 
@@ -391,7 +456,9 @@ L'ACP est adaptée ici car les 9 variables actives sont quantitatives et, pour p
 
 Dans cette section, on va effectuer une analyse des composantes principales sur les variables quantitatives du jeu de données. On commence par centrer les variables. Comme elles ne sont pas homogènes, on décide aussi de les réduire.
 
-```{r, echo=FALSE}
+```{r}
+#| echo: false
+
 #permet de stocker les colonnes contenant les variables qualitatives
 colonnes_quali <- which(names(Data) %in% c("Gender", "Smoking_Status", 
                                            "Alcohol_Consumption", 
@@ -417,7 +484,8 @@ On commence par visualiser l’information contenue dans les données peut être
 
 On représente alors la caractérisation de chaque axe grâce au graphe des variables :
 
-```{r, echo=FALSE}
+```{r}
+#| echo: false
 #| label: fig-acp-cercle
 
 g1<- fviz_pca_var(respca, axes = c(1, 2), repel = TRUE,
@@ -476,7 +544,7 @@ A commenter +++
 Sur @fig-acp-ind (gauche), les femmes se situent plutôt dans la partie haute du plan et les hommes dans la partie basse : l'axe 2 sépare nettement les genres (le genre explique 28 % de la variance de la coordonnée sur l'axe 2, $\eta^2 = 0{,}28$), ce qui est cohérent avec la taille et le poids plus élevés et le HDL plus faible des hommes observés précédemment. Les deux nuages se chevauchent toutefois autour de l'origine. Sur @fig-acp-ind (droite), les patients à haut risque sont décalés vers les valeurs fortes de l'axe 1, mais le recouvrement reste important : l'axe 1 n'explique que 8 % de la variance du risque ($\eta^2 = 0{,}08$) et le risque n'est pas lié à l'axe 2. L'âge, la pression et le cholestérol sont donc associés au risque, mais ne le déterminent pas à eux seuls. Enfin, le tabac, la consommation d'alcool, l'activité physique et les antécédents familiaux ne sont liés à aucun des trois premiers axes ($\eta^2 < 0{,}5\,\%$) : ils n'expliquent pas la structure des variables quantitatives, et nous ne les représentons pas.
 
 On peut aussi faire l'analyse sur les dimensions 3 et 4. Les composantes principales sont alors différentes :
-```{r,echo=FALSE}
+```{r}
 #| label: fig-acp-cercle2
 
 fviz_pca_var(respca, axes = c(3, 4), repel = TRUE,
@@ -627,5 +695,5 @@ Le deuxième axe est largement porté par le statut tabagique (Smoking_Status_1 
 
 Qualité de représentation (cos2 sur Dim 1–2, @fig-acm-cos2) : Les modalités les mieux représentées sur le premier plan factoriel sont Low Risk et High Risk (cos2 autour de 0,70), suivies de Smoking_Status_0 et Smoking_Status_1 (cos2 proche de 0,68), puis de No et Yes (cos2 autour de 0,55). À l'inverse, les niveaux d'activité physique (Physical_Activity_Level_0 à 3), les modalités de consommation d'alcool et surtout le genre (M et F, cos2 quasi nul) ont une qualité de représentation faible sur ce plan et s'expriment davantage sur d'autres dimensions ou de manière plus diffuse.   
 
-```
+
 
