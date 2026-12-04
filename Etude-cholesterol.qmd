@@ -91,48 +91,114 @@ autoplot(reg_multi, label.size = 2)
 ggplot(data.frame(ajuste = fitted(reg_multi), observe = df_q$Cholesterol_LDL),
        aes(x = ajuste, y = observe)) +
   geom_point(alpha = 0.4) +
+  geom_abline(slope = 1, intercept = 0, colour = "red") +
+  labs(x = "Valeurs ajustées", y = "Cholesterol_LDL observé")
+
+# Indépendance (H3) : résidus selon l'ordre des lignes du fichier
+ggplot(data.frame(ordre = seq_along(residuals(reg_multi)), res = residuals(reg_multi)),
+       aes(x = ordre, y = res)) +
+  geom_point(alpha = 0.4) +
   geom_hline(yintercept = 0, colour = "red") +
   geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
   labs(x = "Ordre des observations", y = "Résidus")
-
-# Indépendance (H3) : résidus
 ```
 
-**Linéarité** (`Residuals vs Fitted` ) : La courbe rouge reste proche de 0 sans motif courbé marqué. `Cholesterol_LDL` est fortement liée à `Cholesterol_Total` .
+```{r}
+# Termes diagonaux de H (effet levier) et distance de Cook, en ggplot
+graph_influence <- function(reg) {
+  n <- nobs(reg)
+  k <- length(coef(reg))
+  d <- data.frame(obs = rep(seq_len(n), 2),
+                  valeur = c(hatvalues(reg), cooks.distance(reg)),
+                  mesure = rep(c("Terme diagonal de H", "Distance de Cook"), each = n))
+  seuils <- data.frame(mesure = "Terme diagonal de H",
+                       seuil = c(2 * k / n, 3 * k / n),
+                       lab = c("2k/n", "3k/n"))
+  ggplot(d, aes(x = obs, y = valeur)) +
+    geom_segment(aes(xend = obs, yend = 0)) +
+    geom_hline(data = seuils, aes(yintercept = seuil, colour = lab), linetype = "dashed") +
+    facet_wrap(~ mesure, scales = "free_y") +
+    labs(x = "Observation", y = NULL, colour = "Seuil")
+}
+```
 
-**Homoscédasticité** (`Scale-Location` ) : la dispersion des résidus est constante sur toute la gamme des valeurs prédites.
+```{r}
+graph_influence(reg_multi)
 
-**Normalité** (`Q-Q Residuals` ) : les points s'alignent sur la diagonale.
+k <- length(coef(reg_multi))
+n <- nobs(reg_multi)
+sum(hatvalues(reg_multi) > 3 * k / n) # nombre de points à fort levier
+head(sort(hatvalues(reg_multi), decreasing = TRUE), 5)
+head(sort(cooks.distance(reg_multi), decreasing = TRUE), 5)
+```
 
-**Points influents** (`Residuals vs Leverage` ) : Les observations ayant une distance de Cook élevée sont des profils extrêmes (ex: IMC Très élevé, choléstérol très élevé)
+**Commentaires :**
+
+- **H1 (adéquation)** : Aucune courbure détectable dans *Residuals vs Fitted* ; le nuage *observé vs ajusté* est centré sur la bissectrice. Le modèle linéaire est adapté.
+
+- **H2 (homoscédasticité)** : la dispersion des résidus est constante le long des valeurs ajustées (*Scale-Location* plat).
+
+- **H4 (gaussianité)** : le Q-Q plot suit la droite de Henry, y compris dans les queues (asymétrie $\approx -0{,}05$, aplatissement $\approx -0{,}06$). Les résidus sont compatibles avec une loi normale.
+
+- **Points atypiques** : 6 résidus standardisés dépassent 3 en valeur absolue sur 2099 observations (environ 0,3 %, ce qui est attendu sous la normalité), le plus grand étant celui de PID-03049 ($\approx 3{,}5$).
+
+- **Effet levier et influence** : une vingtaine de points dépassent le seuil $3k/n \approx 0{,}013$. Les plus extrêmes sont des individus très grands et lourds (par exemple PID-10245, 195 cm et 142 kg, avec un terme diagonal $\approx 0{,}045$). La distance de Cook maximale est de l'ordre de $0{,}006$, très inférieure à 1 : aucun point n'est influent sur l'estimation.
+
+- **H3 (indépendance)** : c'est le point faible. Les résidus ne sont pas indépendants de l'ordre des lignes (autocorrélation d'ordre 1 $\approx 0{,}21$) : la moyenne des résidus vaut environ $-5{,}5$ sur les $\approx 575$ premières lignes, $+4{,}3$ sur les lignes $\approx 575$ à $1325$ et $\approx 0$ ensuite. Le fichier n'est donc pas ordonné au hasard. Les niveaux moyens de `Cholesterol_LDL` (environ 113, 166 puis 140) et d'`Age` (environ 48, 62 puis 55) diffèrent d'un bloc à l'autre, ce qui suggère que les données mélangent des sous-populations. Cette structure est en grande partie absorbée par `Cholesterol_Total`, d'où le bon $R^2$, mais elle limite la portée de l'hypothèse d'indépendance.
+
+### Simplification du modèle
+
+```{r}
+graph_criteres <- function(choix) {
+  s <- summary(choix)
+  k <- nrow(s$which)
+  crit <- data.frame(nb_var = rep(1:k, 3),
+                     valeur = c(s$cp, s$adjr2, s$bic),
+                     critere = rep(c("Cp", "R2 ajusté", "BIC"), each = k))
+  ggplot(crit, aes(x = nb_var, y = valeur)) +
+    geom_line() + geom_point() +
+    facet_wrap(~ critere, scales = "free_y") +
+    scale_x_continuous(breaks = 1:k) +
+    labs(x = "Nombre de variables", y = NULL)
+}
+```
+
+```{r}
+choixb <- regsubsets(Cholesterol_LDL ~ ., data = df_q, nbest = 1, nvmax = 8,
+                     method = "backward")
+summary(choixb)$which
+graph_criteres(choixb)
+
+modselect_aic <- stepAIC(reg_multi, trace = FALSE, direction = "backward")
+modselect_bic <- stepAIC(reg_multi, trace = FALSE, direction = "backward",
+                         k = log(nobs(reg_multi)))
+formula(modselect_aic)
+formula(modselect_bic)
+summary(modselect_bic)
+
+# Tests de Fisher entre modèles emboîtés : H0 = le petit modèle suffit
+anova(modselect_aic, reg_multi)
+anova(modselect_bic, reg_multi)
+```
+
+**Commentaire :** oui, le modèle se simplifie fortement.
+
+- Le critère AIC conserve `BMI` , `Cholesterol_Total` et `Cholesterol_HDL` . Le critère BIC, plus pénalisant, ne conserve que `Cholesterol_Total` .
+
+- Les tests de Fisher entre modèles emboîtés ne rejettent pas H0 (p-valeur $\approx 0,99$ pour le modèle AIC et $\approx 0,16$ pour le modèle BIC) : les variables retirées n'apportent pas d'information significative.
+- Le modèle simplifié retenu est $\widehat{LDL} \approx -12,6 + 0,708 \times Cholesterol\_Total$, avec un R² = 0,7995 contre 0,8005 pour le modèle complet : on ne perd quasiment rien en passant de 8 variables à 1.
 
 ## Modèle sans `Cholesterol_Total` et comparaison
 
-### Modélisation et simplification sans `Cholesterol_Total`
+### Modélisation
 
 ```{r}
 # Modèle linéaire multiple sans Cholesterol_Total
-mod_sans_tot <- lm(
-  Cholesterol_LDL ~ Age + Height_cm + Weight_kg + BMI +
-    Systolic_BP + Diastolic_BP + Cholesterol_HDL,
-  data = df
-)
-
-summary(mod_sans_tot)
-vif(mod_sans_tot)
-
-# Simplification (AIC et BIC)
-mod_sans_tot_aic <- step(mod_sans_tot, direction = "both", trace = FALSE)
-mod_sans_tot_bic <- step(mod_sans_tot, direction = "both", k = log(nrow(df)), trace = FALSE)
-
-summary(mod_sans_tot_aic)
-summary(mod_sans_tot_bic)
-
-# Visualisation des résidus du modèle sans Cholesterol_Total
-par(mfrow = c(2,2))
-plot(mod_sans_tot)
-par(mfrow = c(1, 1))
+reg_sans <- lm(Cholesterol_LDL ~ . - Cholesterol_Total, data = df_q)
+summary(reg_sans)
+confint(reg_sans)
 ```
+Sans 
 
 ### Tableau synthétique de comparaison
 
