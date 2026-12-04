@@ -23,95 +23,79 @@ header-includes:
 ```{r setup,include=FALSE}
 knitr::opts_chunk$set(echo=FALSE,message = FALSE, warning = FALSE,fig.width=15, fig.height=6, dpi=300)
 
-library(reticulate)
 library(ggplot2)
-library(corrplot)
-library(FactoMineR)
-library(factoextra)
-library(gridExtra)
-library(BioStatR)
-library(forcats)
-library(reshape2)
-library(mclust) 
-library(cluster)
-library(ppclust)
-library(circlize)
-library(ggalluvial)
-library(clusterSim)
-library(dbscan)
-library(seriation)
-library(grid)
-library(knitr)
-library(stringr)
-library(car)
+library(ggfortify) # autoplot() sur un objet lm
+library(MASS) # stepAIC()
+library(leaps) # regsubsets()
+library(knitr) # kable() pour les tableaux
 ```
 
 # Etude de la variable Cholesterol_LDL
 
-## Préparation des données et identification des variables quantitatives
+## Préparation et exploration des données
 
-Les variables quantitatives présentes dans le jeu de données sont :
-
-- **Cible :** `Cholesterol_LDL`
-
-- **Explicatives quantitatives :** `Age`, `Height_cm` , `Weight_kg` , `BMI` , `Systolic_BP` , `Diastolic_BP` , `Cholesterol_Total` , `Cholesterol_HDL`
+La variable à expliquer est `Cholesterol_LDL` . Les variables explicatives quantitatives sont `Age` , `Height_cm`, `Weight_kg` , `BMI` , `Systolic_BP` , `Diastolic_BP` , `Cholesterol_Total` et `Cholesterol_HDL` .
 
 ```{r}
-# Importation
-df <- read.table("Data_Projet_4modIA_2627.txt", header = TRUE, stringsAsFactors = FALSE)
+# L'en-tête a une colonne de moins que les lignes : la 1ere colonne (PID) devient les noms des lignes.
+df <- read.table("Data_Projet_4modIA_2627.txt", header = TRUE)
+str(df)
 
-# Conversion explicite des variables quantitatives en numérique
 quanti_vars <- c("Age", "Height_cm", "Weight_kg", "BMI",
                  "Systolic_BP", "Diastolic_BP", "Cholesterol_Total",
                  "Cholesterol_LDL", "Cholesterol_HDL")
+df_q <- df[, quanti_vars]
 
-df[quanti_vars] <- lapply(df[quanti_vars], as.numeric)
-
-# Vérification rapide des résumés et corrélations
-summary(df[quanti_vars])
-round(cor(df[quanti_vars], use="complete.obs"), 3)
+summary(df_q)
 ```
+
+```{r}
+mat_cor <- round(cor(df_q), 2)
+mat_cor
+
+cor_df <- as.data.frame(as.table(mat_cor))
+ggplot(cor_df, aes(x = Var1, y = Var2, fill = Freq)) +
+  geom_tile() +
+  geom_text(aes(label = Freq), size = 2.5) +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", limits = c(-1, 1)) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(x = NULL, y = NULL, fill = "Corrélation")
+
+# Colinéarité entre taille, poids et BMI (BMI = poids / taille²)
+summary(lm(Weight_kg ~ Height_cm  + BMI, data = df_q))$r.squared
+
+```
+
+`Cholesterol_LDL` est très corrélée à `Cholesterol_Total` (environ 0,89) et à `Age` (environ 0,43). Les autres corrélations avec `Cholesterol_LDL` sont faibles (\|r\| \< 0.2). Les variables `Height_Cm` , `Weight_kg` et `BMI` sont fortement liées entre elles, ce qui annonce un problème de colinéarité le R² de la régression de `Weight_kg` sur `Height_cm` et `BMI` est très proche de 1.
 
 ## Modèle complet avec Cholesterol_Total
 
-### Modélisation et sélection de variables
+### Modélisation
 
 ```{r}
-# Modèle linéaire multiple complet (avec Cholesterol_Total)
-mod_complet <- lm(
-  Cholesterol_LDL ~ Age + Height_cm + Weight_kg + BMI +
-    Systolic_BP + Diastolic_BP + Cholesterol_Total + Cholesterol_HDL,
-  data = df
-)
-
-summary(mod_complet)
-
-# Vérification de la colinéarité
-vif(mod_complet)
-
-# Simplification par sélection pas à pas (AIC ET BIC)
-mod_simpl_aic <- step(mod_complet, direction = "both", trace = FALSE)
-mod_simpl_bic <- step(mod_complet, direction = "both", k = log(nrow(df)), trace = FALSE)
-
-summary(mod_simpl_aic)
-summary(mod_simpl_bic)
-
-# Comparaison emboîtée
-anova(mod_simpl_bic, mod_complet)
+reg_multi <- lm(Cholesterol_LDL ~ ., data = df_q)
+summary(reg_multi)
+confint(reg_multi)
 ```
+
+Le modèle explique environ 80% de la variabilité de `Cholesterol_LDL` (R² = 0,8005, R² ajusté = 0,7997, écart-type résiduel $\hat\sigma \approx 10,2$) et le test de Fisher global est très significatif ($F \approx 1048$, p-valeur \< 2.2e-16). Une seule variable est significative au sens des tests de Student : `Cholesterol_Total` (coefficient $\approx 0,71$, $t \approx 77$). Toutes les autres ont des p-valeurs supérieures à 0,2 y compris `Age` et `Cholesterol_HDL` : une fois le choléstérol total connu, elles n'apportent presque rien de plus.
 
 ### Visualisation des résidus
 
 ```{r}
-par(mfrow = c(2, 2))
-plot(mod_complet)
-par(mfrow = c(1, 1))
+autoplot(reg_multi, label.size = 2)
+```
 
-# Compléments : distribution des résidus studentisés et normalité
-res_stud <- rstudent(mod_complet)
-hist(res_stud, breaks = 30, main = "Histogramme des résidus studentisés",
-     xlab = "Résidus studentisés", col = "lightblue")
-shapiro.test(sample(res_stud, min(5000, length(res_stud))))
+```{r}
+# Adéquation : observé vs ajusté
+ggplot(data.frame(ajuste = fitted(reg_multi), observe = df_q$Cholesterol_LDL),
+       aes(x = ajuste, y = observe)) +
+  geom_point(alpha = 0.4) +
+  geom_hline(yintercept = 0, colour = "red") +
+  geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
+  labs(x = "Ordre des observations", y = "Résidus")
+
+# Indépendance (H3) : résidus
 ```
 
 **Linéarité** (`Residuals vs Fitted` ) : La courbe rouge reste proche de 0 sans motif courbé marqué. `Cholesterol_LDL` est fortement liée à `Cholesterol_Total` .
@@ -173,3 +157,255 @@ comparer_modeles(mod_complet, mod_sans_tot)
 - **Qualité d'ajustement (R², R² ajusté, erreur résiduelle** $\hat{\sigma}$) :`Cholesterol_Total` est naturellement le déterminant principal de `Cholesterol_LDL` (puisque le choléstérol total regroupe LDL, HDL et triglycérides). Lorsqu'il est retiré le R² chute nettement et l'erreur type des résidus augmente : le modèle explique beaucoup moins la variance de `Cholesterol_LDL` .
 - **Rôle des autres variables quantitatives (`Age`** , **pression artérielle**, `BMI` **,** `Cholesterol_HDL` ) : En présence de `Cholesterol_Total` , l'effet propre d'autres variables peut être masqué ou atténué car `Cholesterol_Total` capte déjà l'essentiel de l'information lipidique. Sans `Cholesterol_Total` , ces variables (notamment `Age` et `Cholesterol_HDL` ) deviennent statistiquement plus visibles, tout en restant des prédicteurs indirects et plus bruités du LDL.
 - **Intérêt pratique vs précision :** Si l'objectif est une **prédiction précise** de `Cholesterol_LDL` , `Cholesterol_Total` est indispensable. En revanche, si l'on cherche à comprendre comment `Cholesterol_LDL` varie avec des **caractéristiques cliniques de base** (âge, tension, corpulence, HDL) lorsque le bilan lipidique complet n'est pas disponible, le second modèle reste utile mais beaucoup moins précis.
+
+# Question 2
+
+Modéliser `Cholesterol_LDL` en fonction des deux variables qualitatives `Gender` (2 modalités : `"Female"`, `"Male"`) et `Physical_Activity_Level` (4 modalités : `0`, `1`, `2`, `3`) correspond à une ANOVA à deux facteurs (modèle linéaire avec facteurs catégoriels et éventuelle interaction).
+
+## Préparation des facteurs et visualisation exploratoire
+
+Avant d'estimer les modèles, nous transformons les deux variables en facteurs et nous visualisons les moyennes par groupe (boîtes à moustache et diagramme d'interaction) :
+
+```{r}
+# Conversion des variables qualitatives en facteurs
+df$Gender <- as.factor(df$Gender)
+df$Physical_Activity_Level <- as.factor(df$Physical_Activity_Level)
+
+# Vérification des effectifs croisés (plan équilibré ou non?)
+table(df$Gender, df$Physical_Activity_Level)
+
+# Moyennes et écarts-types de Cholesterol_LDL par sous-groupe
+aggregate(Cholesterol_LDL ~ Gender + Physical_Activity_Level, data = df, FUN = function(x) c(moyenne = mean(x), sd = sd(x), n = length(x)))
+
+# Visualisation : boxplots croisés et graphique d'interaction
+par(mfrow = c(1, 2))
+boxplot(Cholesterol_LDL ~ Gender * Physical_Activity_Level, data = df,
+        las = 2, col = c("pink", "lightblue"),
+        main = "LDL par Genre et Activité", ylab = "Cholesterol_LDL")
+
+interaction.plot(x.factor = df$Physical_Activity_Level,
+                 trace.factor = df$Gender,
+                 response = df$Cholesterol_LDL,
+                 col = c("red", "blue"), lwd = 2,
+                 xlab = "Physical_Activity_Level",
+                 ylab = "Moyenne Cholesterol_LDL",
+                 main = "Graphique d'interaction")
+par(mfrow = c(1, 1))
+```
+
+Sur le graphique d'interaction, comme les deux courbes ne sont pas parallèles, il y a une interaction entre le genre et le niveau d'activité physique.
+
+## Estimation du modèle complet
+
+Le modèle complet s'écrit mathématiquement :
+
+$$Y_{ijk} = \mu + \alpha_i +\beta_j + (\alpha\beta)_{ij} + \epsilon_{ijk}$$
+
+où $\alpha_i$ représente l'effet de `Gender`, $\beta_{j}$ l'effet de `Physical_Activity_Level`, et $(\alpha\beta)_{ij}$ leur interaction.
+
+```{r}
+# Modèle complet avec interaction (équivalent à Gender + Physical_Activity_Level + Gender:Physical_Activity_Level)
+mod_anova_complet <- lm(Cholesterol_LDL ~ Gender * Physical_Activity_Level, data = df)
+
+summary(mod_anova_complet)
+
+# Table d'analyse de la variance (ANOVA de type I et type II/III)
+anova(mod_anova_complet)
+```
+
+## Peut-on simplifier le modèle ? (Tests emboîtés)
+
+La simplification d'un modèle ANOVA à deux facteurs suit une démarche hiérarchique stricte en trois étapes :
+
+```{r}
+# 1. Modèle additif (sans interaction)
+mod_additif <- lm(Cholesterol_LDL ~ Gender + Physical_Activity_Level, data = df)
+
+# 2. Modèles à un seul facteur
+mod_gender <- lm(Cholesterol_LDL ~ Gender, data = df)
+mod_activ <- lm(Cholesterol_LDL ~ Physical_Activity_Level, data = df)
+
+# 3. Modèle nul (constante seule)
+mod_nul <- lm(Cholesterol_LDL ~ 1, data = df)
+
+# Tests F emboîtés successifs
+# Etape A : L'interaction est-elle significative ?
+anova(mod_additif, mod_anova_complet)
+
+# Etape B : Si l'interaction n'est pas significative, tester chaque facteur principal
+anova(mod_gender, mod_additif) # Effet de Physical_Activity_Level
+anova(mod_activ, mod_additif) # Effet de Gender
+
+# Etape C : Comparaison globale via critères AIC / BIC et sélection automatique
+AIC(mod_anova_complet, mod_additif, mod_gender, mod_activ, mod_nul)
+BIC(mod_anova_complet, mod_additif, mod_gender, mod_activ, mod_nul)
+step(mod_anova_complet, direction = "both", k = log(nrow(df)))
+```
+
+1.  Test de l'interaction (`anova(mod_additif, mod_anova_complet)` ) :
+
+Comme la p-valeur = 0.6976 \> 0.05, le terme d'interaction `Gender:Physical_Activity_Level` n'apporte pas d'information significative : on simplifie vers le modèle additif (`Cholesterol_LDL ~ Gender + Physical_Activity_Level` ).
+
+2.  Test des effets principaux (`anova(mod_gender, mod_additif)` et `(anova(mod_activ, mod_additif)` ) :
+
+Comme le facteur Genre a une p-valeur = 0.493 \> 0.05, on le retire également pour ne conserver que le facteur significatif Physical_Activity_Level (ANOVA à 1 facteur).
+
+# Question 3
+
+Pour modéliser `Cholesterol_LDL` en fonction de l'ensemble des variables explicatives (quantitatives et qualitatives, à l'exclusion de l'identifiant `Patient_ID` et de la variable `Heart_Disease_Risk` ), on entre dans le cadre d'un modèle linéaire général (ANCOVA / régression linéaire multiple avec prédicteurs mixtes).
+
+## Préparation complète des données (quantitative + qualitative)
+
+Avant d'ajuster le modèle complet, il faut exclure `Patient_ID` (identifiant unique sans valeur explicative) et `Heart_Disease_Risk` , et déclarer proprement toutes les variables qualitatives en `factor()`
+
+```{r}
+# 1. Importation et nettoyage
+df <- read.table("Data_Projet_4modIA_2627.txt", header = TRUE, stringsAsFactors = FALSE)
+df <- na.omit(df)
+
+# 2. Conversion des variables quantitatives
+quanti_vars <- c("Age", "Height_cm", "Weight_kg", "BMI",
+                 "Systolic_BP", "Diastolic_BP",
+                 "Cholesterol_Total", "Cholesterol_LDL", "Cholesterol_HDL")
+df[quanti_vars] <- lapply(df[quanti_vars], as.numeric)
+
+# 3. Conversion des variables qualitatives
+quali_vars <- c("Gender", "Smoking_Status", "Alcohol_Consumption",
+                "Physical_Activity_Level", "Family_History")
+df[quali_vars] <- lapply(df[quali_vars], as.factor)
+
+# 4. Création d'un jeu de données dédié sans Patient_ID ni Heart_Disease_Risk
+df_modele <- subset(df, select = -c(Heart_Disease_Risk))
+
+# Vérification de la structure et des modalités de référence
+str(df_modele)
+```
+
+## Modèle complet (avec `Cholesterol_Total` ) et sélection de variables
+
+### Ajustement et sélection pas à pas (AIC / BIC)
+
+```{r}
+# Modèle complet avec toutes les variables explicatives (sauf Heart_Disease_Risk)
+mod_full_avec <- lm(Cholesterol_LDL ~ ., data = df_modele)
+summary(mod_full_avec)
+# Analyse de la variance globale par variable
+anova(mod_full_avec)
+
+# Sélection de modèle pas à pas (stepwise) selon AIC et BIC
+mod_sel_avec_aic <- step(mod_full_avec, direction = "both", trace = FALSE)
+mod_sel_avec_bic <- step(mod_full_avec, direction = "both", k = log(nrow(df_modele)), trace = FALSE)
+
+summary(mod_sel_avec_aic)
+summary(mod_sel_avec_bic)
+
+# Validation de la simplification par test F emboîté
+anova(mod_sel_avec_aic, mod_sel_avec_bic)
+```
+
+### Visualisation et diagnostic des résidus
+
+```{r}
+# 4 graphiques diagnostics standards sur le modèle simplifié retenu
+par(mfrow = c(2, 2))
+plot(mod_sel_avec_bic)
+par(mfrow = c(1, 1))
+
+# Vérification complémentaire : résidus en fonction des facteurs et normalité
+res_stud_avec <- rstudent(mod_sel_avec_bic)
+par(mfrow = c(1, 2))
+hist(res_stud_avec, breaks = 35, freq = FALSE, col = "lightblue",
+     main = "Résidus studentisés (avec Chol_Total)", xlab = "Résidus studentisés")
+curve(dnorm(x), add = TRUE, col = "red", lwd = 2)
+
+boxplot(res_stud_avec ~ df_modele$Smoking_Status, col = "lightgray",
+        main = "Résidus selon Smoking_Status", ylab = "Résidus studentisés")
+par(mfrow = c(1,1))
+```
+
+### Commentaires sur les résidus (modèle avec `Cholesterol_Total` ) :
+
+- Linéarité et centrage (`Residuals vs Fitted` ) : Les résidus se répartissent aléatoirement autour de l'axe horizontal 0.
+
+- Homoscédasticité (`Scale-Location` ) : la dispersion verticale des résidus standardisés reste stable le long des valeurs prédites.
+
+- Normalité (`Normal Q-Q` et histogramme) : l'alignement des points sur la première bissectrice valide l'hypothèse gaussienne
+
+- Points atypiques et leviers (`Residuals vs Leverage` ) : ??
+
+## Reprise de l'analyse sans `Cholesterol_Total`
+
+On retire `Cholesterol_Total` du jeu de données et on applique exactement la même procédure de modélisation, de sélection et de diagnostic.
+
+```{r}
+# Jeu de données sans Cholesterol_Total
+df_sans_tot <- subset(df_modele, select = -Cholesterol_Total)
+
+# Modèle complet sans Cholesterol_Total
+mod_full_sans <- lm(Cholesterol_LDL ~ ., data = df_sans_tot)
+summary(mod_full_sans)
+anova(mod_full_sans)
+
+# Sélection pas à pas (AIC et BIC)
+mod_sel_sans_aic <- step(mod_full_sans, direction = "both", trace = FALSE)
+mod_sel_sans_bic <- step(mod_full_sans, direction = "both", k = log(nrow(df_sans_tot)), trace = FALSE)
+
+summary(mod_sel_sans_aic)
+summary(mod_sel_sans_bic)
+
+# Test F emboîté entre modèle complet et modèle simplifié
+anova(mod_sel_sans_bic, mod_full_sans)
+
+# Diagnostic visuel des résidus du modèle simplifié sans Cholesterol_Total
+par(mfrow = c(2, 2))
+plot(mod_sel_sans_bic)
+par(mfrow = c(1,1))
+```
+
+## Comparaison des deux approches
+
+```{r}
+# Tableau comparatif des modèles complets et simplifiés (BIC)
+bilan_comp <- data.frame(
+  Modele = c("Complet (avec Chol_Total)",
+             "Simplifié BIC (avec Chol_Total)",
+             "Complet (sans Chol_Total)",
+             "Simplifié BIC (sans Chol_Total)"),
+  Nb_Parametres = c(length(coef(mod_full_avec)),
+                    length(coef(mod_sel_avec_bic)),
+                    length(coef(mod_full_sans)),
+                    length(coef(mod_sel_sans_bic))),
+  R2 = round(c(summary(mod_full_avec)$r.squared,
+               summary(mod_sel_avec_bic)$r.squared,
+               summary(mod_full_sans)$r.squared,
+               summary(mod_sel_sans_bic)$r.squared), 4),
+  R2_Ajuste = round(c(summary(mod_full_avec)$adj.r.squared,
+                      summary(mod_sel_avec_bic)$adj.r.squared,
+                      summary(mod_full_sans)$adj.r.squared,
+                      summary(mod_sel_sans_bic)$r.squared), 4),
+  Erreur_Residuelle_Sigma = round(c(summary(mod_full_avec)$sigma,
+                                    summary(mod_sel_avec_bic)$sigma,
+                                    summary(mod_full_sans)$sigma,
+                                    summary(mod_sel_sans_bic)$sigma), 4),
+  AIC = round(c(AIC(mod_full_avec), AIC(mod_sel_avec_bic),
+                AIC(mod_full_sans), AIC(mod_sel_sans_bic)), 1),
+  BIC = round(c(BIC(mod_full_avec), BIC(mod_sel_avec_bic),
+                BIC(mod_full_sans), BIC(mod_sel_sans_bic)), 1)
+)
+
+print(bilan_comp)
+```
+
+### Analyse comparative
+
+#### Pouvoir prédictif (R², $\sigma²$, AIC/BIC) :
+
+- Avec `Cholesterol_Total` : le modèle présente un R² élevé, une erreur résiduelle ($\sigma²$) faible et des critères AIC/BIC nettement inférieurs. Biologiquement et mathématiquement, le choléstérol total englobe directement le LDL (Total \~ LDL + HDL + Triglycérides/5), ce qui fait du `Cholesterol_Total` (sans doute accompagné de `Cholesterol_HDL`) le pivot du modèle.
+- Sans `Cholesterol_Total` : la part de variance expliquée (R²) chute drastiquement et l'écart-type des individus ($\sigma²$) augmente fortement. L'information directe sur le bilan lipidique global étant absente, les résidus absorbent toute la variabilité biologique non expliquée par les facteurs de risque généraux.
+
+#### Variables retenues par la sélection
+
+- Avec \``Cholesterol_Total` : la sélection élimine la majorité des variables cliniques et comportementales (`Smoking_Status`, `Physical_Activity_Level`, `BMI`, `Age`, etc.), car leur effet éventuel sur le LDL passe déjà par le niveau de `Cholesterol_Total` (effet de médiation / colinéarité).
+- Sans `Cholesterol_Total` : des variables cliniques ou comportementales (comme `Age`, `BMI`, `Cholesterol_HDL`, et certains facteurs de mode de vie/antécédents familiaux) sont retenues par la procédure `step()`, car elles servent alors d'indicateurs indirects du profil lipidique du patient.
+
+Dans les deux cas, l'analyse graphique permet de vérifier que les hypothèses du modèle linéaire (centrage, homoscédasticité, normalité) restent satisfaites : en revanche, l'amplitude brute des résidus ($y_i - \hat{y}_i$) est nettement plus large sans `Cholesterol_Total`, rendant les intervalles de prédiction beaucoup moins précis.
