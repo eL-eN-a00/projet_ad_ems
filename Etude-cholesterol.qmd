@@ -200,31 +200,91 @@ summary(reg_sans)
 confint(reg_sans)
 ```
 
-Sans `Cholesterol_Total` , le modèle est beaucoup moins explicatif : R² = 0,2374 (R² ajusté = 0,235),
+Sans `Cholesterol_Total`, le modèle est beaucoup moins explicatif : R² = 0,2374 (R² ajusté = 0,235), $\hat\sigma \approx 20,0$, avec un test de Fisher global toujours très significatif ($F \approx 93$). La variable `Age` domine (+0,83 mg/dL par année, $t \approx 22$). Toutes les autres variables ont des p-valeurs supérieures à 0,1. Cela s'explique en partie par la colinéarité entre `Height_cm` , `Weight_kg` et `BMI` , qui gonfle leurs erreurs standard.
 
-### Tableau synthétique de comparaison
+### Visualisation des résidus
 
 ```{r}
-# Fonction utilitaire pour comparer rapidement les deux modèles
-comparer_modeles <- function(m1, m2) {
-  data.frame(
-    Modele = c("Avec Cholesterol_Total", "Sans Cholesterol_Total"),
-    R2 = c(summary(m1)$r.squared, summary(m2)$r.squared),
-    R2_ajuste = c(summary(m1)$adj.r.squared, summary(m2)$adj.r.squared),
-    RSE_sigma = c(summary(m1)$sigma, summary(m2)$sigma),
-    AIC = c(AIC(m1), AIC(m2)),
-    BIC = c(BIC(m1), BIC(m2))
-  )
-}
-
-comparer_modeles(mod_complet, mod_sans_tot)
+autoplot(reg_sans, label.size = 2)
 ```
 
-**Points clés de comparaison :**
+```{r}
+ggplot(data.frame(ordre = seq_along(residuals(reg_sans)), res = residuals(reg_sans)),
+       aes(x = ordre, y = res)) +
+  geom_point(alpha = 0.4) + geom_hline(yintercept = 0, colour = "red") +
+  geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
+  labs(x= "Ordre des observations", y = "Résidus")
 
-- **Qualité d'ajustement (R², R² ajusté, erreur résiduelle** $\hat{\sigma}$) :`Cholesterol_Total` est naturellement le déterminant principal de `Cholesterol_LDL` (puisque le choléstérol total regroupe LDL, HDL et triglycérides). Lorsqu'il est retiré le R² chute nettement et l'erreur type des résidus augmente : le modèle explique beaucoup moins la variance de `Cholesterol_LDL` .
-- **Rôle des autres variables quantitatives (`Age`** , **pression artérielle**, `BMI` **,** `Cholesterol_HDL` ) : En présence de `Cholesterol_Total` , l'effet propre d'autres variables peut être masqué ou atténué car `Cholesterol_Total` capte déjà l'essentiel de l'information lipidique. Sans `Cholesterol_Total` , ces variables (notamment `Age` et `Cholesterol_HDL` ) deviennent statistiquement plus visibles, tout en restant des prédicteurs indirects et plus bruités du LDL.
-- **Intérêt pratique vs précision :** Si l'objectif est une **prédiction précise** de `Cholesterol_LDL` , `Cholesterol_Total` est indispensable. En revanche, si l'on cherche à comprendre comment `Cholesterol_LDL` varie avec des **caractéristiques cliniques de base** (âge, tension, corpulence, HDL) lorsque le bilan lipidique complet n'est pas disponible, le second modèle reste utile mais beaucoup moins précis.
+graph_influence(reg_sans)
+head(sort(cooks.distance(reg_sans), decreasing = TRUE), 5)
+```
+
+**Commentaire :**
+
+- **H3 (indépendance)** : violation très nette. Les résidus sont fortement structurés par l'ordre des lignes : moyenne d'environ -22 sur les $\approx$ 575 premières lignes, +17 sur les lignes $\approx$ 575 à 1325 et $\approx$ 0 ensuite. Les variables quantitatives seules ne captent pas les trois niveaux de `Cholesterol_LDL` observés dans le fichier, contrairement au modèle avec `Cholesterol_Total`.
+- **H4 (gaussianité)** : le Q-Q plot s'écarte de la droite, ce qui est cohérent avec un mélange de sous-populations.
+- **H2 (homoscédasticité)** : légère hétéroscédasticité.
+- **Points atypiques et influents** : 4 résidus standardisés dépassent 0,02. La distance de Cook maximale est $\approx$ 0,01, donc aucun point influent. Les points à fort levier sont les mêmes qu'avec le modèle complet (par exemple PID-10245).
+- **Conclusion** : les résidus de ce modèle sont nettement moins satisfaisants. Ses coefficients et ses tests de Student sont à interpréter avec prudence.
+
+### Simplification du modèle
+
+```{r}
+choixb2 <- regsubsets(Cholesterol_LDL ~ . - Cholesterol_Total, data = df_q, nbest = 1, nvmax = 7, method = "backward")
+summary(choixb2)$which
+graph_criteres(choixb2)
+
+sans_aic <- stepAIC(reg_sans, trace = FALSE, direction = "backward")
+sans_bic <- stepAIC(reg_sans, trace = FALSE, direction = "backward", k = log(nobs(reg_sans)))
+formula(sans_aic)
+formula(sans_bic)
+summary(sans_bic)
+
+anova(sans_aic, reg_sans)
+anova(sans_bic, reg_sans)
+```
+
+**Commentaire :**
+
+- Le critère AIC conserve `Age` , `Height_cm` , `BMI` , `Systolic_BP` et `Diastolic_BP` . Le critère BIC conserve `Age` , `Height_cm` , `BMI` , `Diastolic_BP` .
+
+- Les tests emboîtés ne rejettent pas H0 (p-valeurs $\approx$ 0,50 et $\approx$ 0,34) : la simplification est légitime, et `Weight_kg` et `Cholesterol_HDL` peuvent être retirées.
+
+- Une fois `Weight_kg` retirée, `Height_cm` (coefficient négatif) et `BMI` (coefficient positif) deviennent très significatives (p-valeurs inférieures à $10^{-4}$) : c'est la signature de la colinéarité entre taille, poids et BMI, et non un effet physiologique établi.
+
+- De même, `Diastolic_BP` devient significative avec un coefficient négatif alors que sa corrélation simple avec `Cholesterol_LDL` est positive (environ 0,13) : c'est un effet de suppression dû à sa corrélation avec `Age` et `Systolic_BP` (?).
+
+- Le R² reste d'environ 0,236 : la simplification ne dégrade pas le pouvoir explicatif, qui reste faible.
+
+### Comparaison des résultats
+
+```{r}
+mods <- list("Complet"                    = reg_multi,
+             "Complet simplifié (BIC)"    = modselect_bic,
+             "Sans Total"                 = reg_sans,
+             "Sans Total simplifié (BIC)" = sans_bic)
+
+comp <- data.frame(
+  Modele    = names(mods),
+  Nb_var    = sapply(mods, function(m) length(coef(m)) - 1),
+  R2        = sapply(mods, function(m) summary(m)$r.squared),
+  R2_ajuste = sapply(mods, function(m) summary(m)$adj.r.squared),
+  Sigma     = sapply(mods, function(m) summary(m)$sigma),
+  AIC       = sapply(mods, AIC),
+  BIC       = sapply(mods, BIC),
+  row.names = NULL
+)
+kable(comp, digits = 3)
+```
+
+Les AIC et les BIC sont comparables entre ces modèles, car la variable à expliquer et les observations sont les mêmes.
+
+**Conclusion de la comparaison** :
+
+- **Qualité d'ajustement** : retirer `Cholesterol_Total` fait chuter le $R^2$ de $0{,}80$ à $0{,}24$ et double l'écart-type résiduel ($\approx 10$ contre $\approx 20$ mg/dL). L'erreur sur l'échantillon test va dans le même sens, avec une valeur proche de $\hat\sigma$ pour chaque modèle.
+- **Variables explicatives** : avec `Cholesterol_Total`, une seule variable suffit (le BIC ne garde qu'elle). Sans elle, `Age` devient la variable principale, accompagnée de `Height_cm`, `BMI` et `Diastolic_BP` dans le modèle BIC. `Cholesterol_HDL` n'est significatif dans aucun des deux modèles.
+- **Résidus** : le modèle avec `Cholesterol_Total` respecte bien H1, H2 et H4. Sans lui, la normalité est rejetée et l'indépendance est nettement violée : la structure par blocs du fichier, absorbée par `Cholesterol_Total`, apparaît alors dans les résidus.
+- **Interprétation** : `Cholesterol_Total` contient le LDL (le cholestérol total est composé de LDL, de HDL et de triglycérides), donc il le prédit presque mécaniquement. Le modèle sans `Cholesterol_Total` est le plus intéressant en pratique (prédire le LDL à partir de mesures simples), mais il est peu performant et doit être interprété avec prudence à cause de la colinéarité et de la structure des données.
 
 # Question 2
 
