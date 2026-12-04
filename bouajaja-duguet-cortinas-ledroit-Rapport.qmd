@@ -429,7 +429,7 @@ g2<-fviz_contrib(respca, choice = "var", axes = 1) +
   labs(title = "Contributions des variables à l'axe 1 de l'ACP") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
 g3<-fviz_contrib(respca, choice = "var", axes = 2) +
-  labs(title = "Contributions des variables à l'axe 1 de l'ACP") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  labs(title = "Contributions des variables à l'axe 2 de l'ACP") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
 grid.arrange(g1,g2,g3,ncol=3)
 
@@ -475,20 +475,25 @@ grid.arrange(g3,g4,g5,g6,ncol=4)
 A commenter +++
 Sur @fig-acp-ind (gauche), les femmes se situent plutôt dans la partie haute du plan et les hommes dans la partie basse : l'axe 2 sépare nettement les genres (le genre explique 28 % de la variance de la coordonnée sur l'axe 2, $\eta^2 = 0{,}28$), ce qui est cohérent avec la taille et le poids plus élevés et le HDL plus faible des hommes observés précédemment. Les deux nuages se chevauchent toutefois autour de l'origine. Sur @fig-acp-ind (droite), les patients à haut risque sont décalés vers les valeurs fortes de l'axe 1, mais le recouvrement reste important : l'axe 1 n'explique que 8 % de la variance du risque ($\eta^2 = 0{,}08$) et le risque n'est pas lié à l'axe 2. L'âge, la pression et le cholestérol sont donc associés au risque, mais ne le déterminent pas à eux seuls. Enfin, le tabac, la consommation d'alcool, l'activité physique et les antécédents familiaux ne sont liés à aucun des trois premiers axes ($\eta^2 < 0{,}5\,\%$) : ils n'expliquent pas la structure des variables quantitatives, et nous ne les représentons pas.
 
-On peut également choisir de garder seulement les dimensions 1 et 3. Les composantes principales sont alors différentes :
+On peut aussi faire l'analyse sur les dimensions 3 et 4. Les composantes principales sont alors différentes :
 ```{r,echo=FALSE}
 #| label: fig-acp-cercle2
 
-fviz_pca_var(respca, axes = c(1, 3), repel = TRUE,
+fviz_pca_var(respca, axes = c(3, 4), repel = TRUE,
              col.var = "cos2",
              gradient.cols = c("#00AFBB", "#E7B800", "#FC4E07")) +
-  labs(title = "Cercle des corrélations, coloré selon la qualité de représentation (cos2) sur le plan 1-3", color = "cos2")
-```
-Sur @fig-acp-cercle2, on voit que ces deux axes mettent beaucoup plus en avant les variables de poids et taille sur l'axe 1. En revanche on perd en qualité de représentation sur les variables de l'axe 3.
+  labs(title = "Cercle des corrélations, coloré selon la qualité de représentation (cos2) sur le plan 3-4", color = "cos2")
 
-A commenter +++ et completer 
-L'axe 3 (17,6 %) oppose les pressions artérielles (systolique et diastolique) au cholestérol (total et LDL), qui sont bien représentés sur ce plan (cos² compris entre 0,80 et 0,84). Ces deux groupes de variables étaient confondus sur le plan 1-2 ; le plan 1-3 les distingue : à niveau égal sur l'axe 1, un patient peut avoir une tension élevée avec un cholestérol modéré, ou l'inverse. En revanche, l'âge, le poids, l'IMC, la taille et le HDL sont proches de l'axe 1 et peu liés à l'axe 3 (cos² de 0,03 à 0,39 sur ce plan). L'axe 3 est retenu par le critère de Kaiser et apporte donc une information propre.
- ACM : visualisation des individus à partir des variables qualitatives
+```
+
+Sur @fig-acp-cercle2
+
+A commenter +++ et completer
+
+L'axe 3 (`r round(respca$eig[3, 2], 1)` %) oppose les pressions artérielles aux cholestérols : la pression diastolique (corrélation de `r round(respca$var$cor["Diastolic_BP", 3], 2)` avec l'axe) et la pression systolique (`r round(respca$var$cor["Systolic_BP", 3], 2)`) se situent à droite, le cholestérol total et le LDL (`r round(respca$var$cor["Cholesterol_Total", 3], 2)` et `r round(respca$var$cor["Cholesterol_LDL", 3], 2)`) à gauche. Ces quatre variables contribuent chacune pour `r round(min(respca$var$contrib[5:8, 3]))` % à `r round(max(respca$var$contrib[5:8, 3]))` %, soit `r round(sum(respca$var$contrib[5:8, 3]))` % de l'axe à elles quatre. Un patient à droite a une tension plutôt élevée pour un cholestérol modéré, un patient à gauche l'inverse. Les cos² sont compris entre `r round(min(respca$var$cos2[5:8, 3]), 2)` et `r round(max(respca$var$cos2[5:8, 3]), 2)`, la représentation est correcte.
+
+L'axe 4 (`r round(respca$eig[4, 2])` %) oppose la taille (corrélation de `r round(respca$var$cor["Height_cm", 4], 2)`, contribution de `r round(respca$var$contrib["Height_cm", 4])` %) à l'IMC (`r round(respca$var$cor["BMI", 4], 2)`, contribution de `r round(respca$var$contrib["BMI", 4])` %), avec une contribution plus faible de l'âge (`r round(respca$var$contrib["Age", 4])` %, corrélation de `r round(respca$var$cor["Age", 4], 2)` avec l'axe). Comme $\mathrm{IMC} = \text{poids}/\text{taille}^2$ et que le poids est absent de cet axe, l'axe 4 oppose les patients grands à ceux dont l'IMC est élevé : à poids donné, un patient plus grand a un IMC plus faible. Le cos² de la taille est de `r round(respca$var$cos2["Height_cm", 3] + respca$var$cos2["Height_cm", 4], 2)` et celui de l'IMC de `r round(respca$var$cos2["BMI", 3] + respca$var$cos2["BMI", 4], 2)`. L'âge, avec un cos² de `r round(respca$var$cos2["Age", 3] + respca$var$cos2["Age", 4], 2)`, est mal représenté et ne doit pas être interprété ici.
+
 
 ```{r}
 #| label: acm-calcul
