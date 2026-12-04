@@ -18,6 +18,9 @@ header-includes:
 - \usepackage{color}
 - \newcommand{\1}{\mathds{1}}
 - \usepackage{amsmath, amssymb}
+editor: 
+  markdown: 
+    wrap: 72
 ---
 
 ```{r setup,include=FALSE}
@@ -47,4 +50,254 @@ library(stringr)
 
 \vspace{1cm}
 
-# Clustering des individus 
+# Clustering des individus
+
+Clustering des individus Dans cette partie, on ne consid\`ere que les
+variables Systolic BP, Diastolic BP, Cholesterol Total, Cholesterol LDL
+et Cholesterol HDL. Vous prendrez soin de justifier vos choix et mettrez
+en comp´etition plusieurs m´ethodes pour le choix du nombre de classes.
+Vous retiendrez un clustering final pour chacune des questions
+suivantes.
+
+```{r}
+Data = read.table("Data_Projet_4modIA_2627.txt")
+Data$Gender = as.factor(Data$Gender)
+Data$Smoking_Status = as.factor(Data$Smoking_Status)
+Data$Alcohol_Consumption = as.factor(Data$Alcohol_Consumption)
+Data$Physical_Activity_Level = as.factor(Data$Physical_Activity_Level)
+Data$Family_History = as.factor(Data$Family_History)
+Data$Heart_Disease_Risk = as.factor(Data$Heart_Disease_Risk)
+```
+
+```{r}
+Data_clust<-Data[, c("Systolic_BP", 
+                 "Diastolic_BP", "Cholesterol_Total", "Cholesterol_LDL", "Cholesterol_HDL")]
+
+Data_clust_scaled<-scale(Data_clust,center=T,scale=T) #centrage et réduction des variables
+```
+
+```{r}
+#quanti que je me sers pas en plus 
+resacp <- PCA(Data_clust, scale.unit = TRUE, graph=FALSE)
+
+```
+
+Vous pourrez comparer deux clusterings à l'aide d'un graphique alluvial
+en utilisant la fonction alluvtwoclust() suivante :
+
+```{r}
+alluvtwoclust <- function(classif1, classif2, nom1, nom2){
+  # étiquettes des classes : "nom-k1", "nom-k2", ... si les classes sont des numéros,
+  # "nom-libellé" si les classes sont nommées
+  etiq <- function(nom, cl) if (is.numeric(cl)) paste0(nom,"-k",cl) else paste0(nom,"-",cl)
+  clust1 <- etiq(nom1, classif1)
+  clust2 <- etiq(nom2, classif2)
+  Tab <- melt(table(clust1,clust2))
+  g <- ggplot(Tab,aes(y=value,axis1=clust1,axis2=clust2))+
+    geom_alluvium(aes(fill=clust1))+
+    geom_stratum(width = 1/12)+
+    geom_text(stat = "stratum", aes(label = after_stat(stratum)))+
+    theme(legend.position = "none")
+  return(g)
+}
+```
+
+Pour interpréter les classes, la fonction profilclust() suivante trace
+la distribution de chaque variable quantitative (dans ses unités
+d'origine) par classe :
+
+```{r}
+# clust : clustering étudié
+# Data  : données quantitatives (non centrées-réduites pour garder les unités)
+# output : violin-plots de chaque variable par classe
+
+profilclust <- function(clust, Data){
+  df <- data.frame(Data, Classe = as.factor(clust))
+  df <- melt(df, id = "Classe")
+  g <- ggplot(df, aes(x = Classe, y = value, fill = Classe)) +
+    geom_violin() +
+    facet_wrap(~variable, scales = "free_y") +
+    xlab("") + ylab("") + theme(legend.position = "none")
+  return(g)
+}
+
+
+```
+
+#Méthode hiérarchique • Obtenez un clustering des individus \`a partir
+de ces 5 variables par une m´ethode hi´erarchique \[■\] faire
+commentaires pour choix ward
+
+```{r}
+d <- dist(Data_clust_scaled,method="euclidean")
+# single permet de voir les outliers 
+hclustsingle <- hclust(d,method="single")
+hclustcomplete <- hclust(d,method="complete")
+hclustaverage <- hclust(d,method="average")
+hward <- hclust(d,method="ward.D2")
+
+
+
+# Dendrogramme
+plot(hclustsingle, hang=-1, cex=0.5)
+
+plot(hclustcomplete, hang=-1, cex=0.5)
+
+
+#plot(hclustaverage, hang=-1, cex=0.5)
+
+#plot(hward, hang=-1, cex=0.5)
+
+fviz_dend(hward, cex=0.4)
+```
+
+choix nombre de classes
+on peux essayer plus de méthodes
+
+```{r}
+#evolution inertie intraclasse
+
+Kmax<- 15
+
+daux1<-data.frame(NbClust=1:Kmax,Height=sort(hward$height,decreasing = TRUE)[1:Kmax])
+ggplot(daux1,aes(x=NbClust, y=Height))+geom_line()+geom_point()
+
+#Silhouette
+
+Silhou <- NULL
+for (k in 2:Kmax){
+  Silhou <- c(Silhou, index.S(d=d,cl=cutree(hward,k=k)))
+}
+daux <- data.frame(NbClust=2:Kmax, Silhou=Silhou)
+ggplot(daux, aes(x=NbClust, y=Silhou)) + geom_line() + geom_point()
+
+#Calinski-Harabasz
+
+CH <- NULL
+for (k in 2:Kmax){
+  CH <- c(CH,index.G1(x=Data_clust_scaled,cl=cutree(hward,k=k)))
+}
+daux <- data.frame(NbClust=2:Kmax, CH=CH)
+ggplot(daux, aes(x=NbClust, y=CH)) + geom_line() + geom_point()
+
+#nb de classe 4
+```
+
+```{r}
+Clust_4 <- cutree(hward,k=4)
+fviz_dend(hward,k=4,show_labels = FALSE, rect= TRUE, rect_fill = TRUE)
+#geom=c("point") sans les lables 
+fviz_pca_ind(resacp, habillage=Clust_4,geom=c("point"))
+
+
+```
+
+
+
+
+```{r}
+alluvtwoclust(Data$Heart_Disease_Risk,Clust_4,nom1= "Risque maladie cardiaque",nom2="CAH_4")
+alluvtwoclust(Data$Gender,Clust_4,nom1= "genre",nom2="CAH_4")
+
+alluvtwoclust(Data$Smoking_Status,Clust_4,nom1= "fumeur",nom2="CAH_4")
+alluvtwoclust(Data$Alcohol_Consumption,Clust_4,nom1= "consommation d'alcool",nom2="CAH_4")
+alluvtwoclust(Data$Smoking_Status,Clust_4,nom1= "fumeur",nom2="CAH_4")
+alluvtwoclust(Data$Family_History,Clust_4,nom1= "Historique familiale",nom2="CAH_4")
+```
+
+```{r}
+profilclust(Clust_4,Data_clust_scaled)
+#peut etre centrer reduire
+profilclust(Clust_4,Data[,c("Age", "Height_cm", "Weight_kg", "BMI")])
+```
+
+Peut etre essayer avec average et complete 
+
+
+#Méthode Kmeans • Obtenez un clustering des individus \`a partir de ces
+5 variables par une m´ethode de type Kmeans \[■\]
+
+Choix nombre de classe
+
+```{r}
+#sur quel jeu de données je le fais 
+Kmax<-15
+
+#inertie intra 
+
+
+reskmeanscl<-matrix(0,nrow=nrow(Data_clust_scaled),ncol=Kmax-1)
+Iintra<-NULL
+for (k in 2:Kmax){
+  resaux<-kmeans(Data_clust_scaled,k,nstart=50)
+  reskmeanscl[,k-1]<-resaux$cluster
+  Iintra<-c(Iintra,resaux$tot.withinss)
+}
+
+df<-data.frame(K=2:Kmax,Iintra=Iintra)
+ggplot(df,aes(x=K,y=Iintra))+
+  geom_line()+
+  geom_point()+
+  xlab("Nombre de classes")+
+  ylab("Inertie intraclasse")
+
+#Silhouette
+
+Silhou<-NULL
+for (k in 2:Kmax){
+   aux<-silhouette(reskmeanscl[,k-1], daisy(Data_clust_scaled))
+   Silhou<-c(Silhou,mean(aux[,3 ]))
+}
+
+df<-data.frame(K=2:Kmax,Silhouette=Silhou)
+ggplot(df,aes(x=K,y=Silhouette))+
+  geom_point()+
+  geom_line()+theme(legend.position = "bottom")
+
+
+```
+
+```{r}
+#Calinski-Harabasz
+
+#CH <- NULL
+#for (k in 2:Kmax){
+  #CH <- c(CH,index.G1(x=,cl=reskmeanscl[,k-1]))
+}
+#daux <- data.frame(NbClust=2:Kmax, CH=CH)
+#ggplot(daux, aes(x=NbClust, y=CH)) + geom_line() + geom_point()
+```
+
+```{r}
+set.seed(1234)
+reskmeans<-kmeans(Data_clust_scaled,4,nstart=50)
+table(reskmeans$cluster)
+fviz_pca_ind(resacp,habillage = reskmeans$cluster) 
+
+```
+```{r}
+profilclust(reskmeans$cluster,Data_clust_scaled)
+```
+
+
+
+```{r}
+alluvtwoclust(Data$Heart_Disease_Risk,reskmeans$cluster,nom1= "Risque maladie cardiaque",nom2="kmeans_4")
+alluvtwoclust(Data$Gender,reskmeans$cluster,nom1= "genre",nom2="kmeans_4")
+
+alluvtwoclust(Data$Smoking_Status,reskmeans$cluster,nom1= "fumeur",nom2="kmeans_4")
+alluvtwoclust(Data$Alcohol_Consumption,reskmeans$cluster,nom1= "consommation d'alcool",nom2="kmeans_4")
+alluvtwoclust(Data$Smoking_Status,reskmeans$cluster,nom1= "fumeur",nom2="kmeans_4")
+alluvtwoclust(Data$Family_History,reskmeans$cluster,nom1= "Historique familiale",nom2="kmeans_4")
+```
+
+```{r}
+alluvtwoclust(Clust_4,reskmeans$cluster,nom1= "CAH_4",nom2="kmeans_4")
+```
+
+
+
+#Méthode mélanges de gaussiens • Obtenez un clustering des individus
+`a partir de ces 5 variables par une mod´elisation par m´elanges gaussiens [▲] • Comparez les clusterings obtenus`a
+l’aide d’indicateurs et par une m´ethode factorielle. Interpr´etez ces
+clusterings \`a l’aide des variables du jeu de donn´ees.
