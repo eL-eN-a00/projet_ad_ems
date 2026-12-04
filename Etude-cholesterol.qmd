@@ -186,6 +186,7 @@ anova(modselect_bic, reg_multi)
 - Le critère AIC conserve `BMI` , `Cholesterol_Total` et `Cholesterol_HDL` . Le critère BIC, plus pénalisant, ne conserve que `Cholesterol_Total` .
 
 - Les tests de Fisher entre modèles emboîtés ne rejettent pas H0 (p-valeur $\approx 0,99$ pour le modèle AIC et $\approx 0,16$ pour le modèle BIC) : les variables retirées n'apportent pas d'information significative.
+
 - Le modèle simplifié retenu est $\widehat{LDL} \approx -12,6 + 0,708 \times Cholesterol\_Total$, avec un R² = 0,7995 contre 0,8005 pour le modèle complet : on ne perd quasiment rien en passant de 8 variables à 1.
 
 ## Modèle sans `Cholesterol_Total` et comparaison
@@ -198,7 +199,8 @@ reg_sans <- lm(Cholesterol_LDL ~ . - Cholesterol_Total, data = df_q)
 summary(reg_sans)
 confint(reg_sans)
 ```
-Sans 
+
+Sans `Cholesterol_Total` , le modèle est beaucoup moins explicatif : R² = 0,2374 (R² ajusté = 0,235),
 
 ### Tableau synthétique de comparaison
 
